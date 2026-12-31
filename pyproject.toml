@@ -19,7 +19,7 @@ classifiers = [
 dependencies = ["pynwb>=2.8", "numpy>=1.26"]
 
 [project.optional-dependencies]
-inspect = ["inspect-ai>=0.3.100"]
+inspect = ["inspect-ai>=0.3.100", "agent-client-protocol<1; python_version < '3.11'"]
 dev = ["pytest>=8", "ruff>=0.6", "vulture>=2.11", "nwbinspector>=0.6", "neuroagent-bench[inspect]"]
 
 [project.scripts]
