@@ -1,0 +1,12 @@
+services:
+  default:
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM python:3.12-slim
+        RUN pip install --no-cache-dir "pynwb>=2.8" scipy pandas scikit-learn matplotlib
+        WORKDIR /work
+    working_dir: /work
+    command: tail -f /dev/null
+    init: true
+    network_mode: none

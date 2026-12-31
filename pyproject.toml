@@ -1,0 +1,52 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "neuroagent-bench"
+version = "0.2.0"
+description = "Test whether an AI agent notices the mistakes that ruin neurophysiology analyses."
+readme = "README.md"
+license = "PolyForm-Noncommercial-1.0.0"
+requires-python = ">=3.10"
+authors = [{ name = "Sophie Zhang" }]
+keywords = ["neurophysiology", "NWB", "benchmark", "AI agents", "evaluation"]
+classifiers = [
+  "Intended Audience :: Science/Research",
+  "Topic :: Scientific/Engineering",
+  "Programming Language :: Python :: 3",
+]
+dependencies = ["pynwb>=2.8", "numpy>=1.26"]
+
+[project.optional-dependencies]
+inspect = ["inspect-ai>=0.3.100"]
+dev = ["pytest>=8", "ruff>=0.6", "vulture>=2.11", "nwbinspector>=0.6", "neuroagent-bench[inspect]"]
+
+[project.scripts]
+nab = "neuroagentbench.cli:main"
+
+[project.entry-points.inspect_ai]
+neuroagentbench = "neuroagentbench.inspect_task"
+
+[project.urls]
+Source = "https://github.com/Sophie-S-Z/neuroagent-bench"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/neuroagentbench"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"vulture_whitelist.py" = ["B018"]
+
+[tool.vulture]
+paths = ["src", "tests", "vulture_whitelist.py"]
+min_confidence = 60
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
