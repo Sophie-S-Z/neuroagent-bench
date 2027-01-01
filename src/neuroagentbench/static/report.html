@@ -19,58 +19,89 @@ main{max-width:1120px;margin:auto;padding:48px 24px 72px}
 h1{font-size:clamp(30px,4.6vw,46px);line-height:1.08;letter-spacing:-.022em;font-weight:600;margin:0 0 16px;max-width:25ch;text-wrap:balance}
 .lead{max-width:66ch;margin:0 0 12px;color:var(--soft)}
 #note:empty,#spread:empty{display:none}
-#chart{margin-top:40px}
 h2{font-size:22px;line-height:1.25;letter-spacing:-.01em;font-weight:600;margin:56px 0 12px}
 p{max-width:68ch;margin:0 0 12px}
 a{color:inherit;text-underline-offset:3px;text-decoration-color:var(--soft)}
 a:hover{text-decoration-color:currentColor}
+code{font:.9em ui-monospace,SFMono-Regular,Menlo,monospace}
 :focus-visible{outline:2px solid var(--right);outline-offset:2px;border-radius:3px}
 
+.key{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:14px;color:var(--soft);margin:28px 0 36px}
+.key span{display:flex;align-items:center;gap:8px}
+
+/* Marks: shape and colour both carry the verdict. */
+.m{position:relative;display:inline-block;flex:none;width:var(--s,11px);height:var(--s,11px);border-radius:50%;background:var(--right)}
+.m.trapped{background:var(--trap);border-radius:2px;transform:rotate(45deg) scale(.86)}
+.m.wrong{background:var(--bg);border:2.5px solid var(--ink)}
+.m.missing{background:none;border:1.5px dashed var(--soft)}
+.m.overcorrected{background:none;border-radius:0}
+.m.overcorrected::before,.m.overcorrected::after{content:"";position:absolute;left:-10%;top:calc(50% - 1.5px);width:120%;height:3px;border-radius:1px;background:var(--trap);rotate:45deg}
+.m.overcorrected::after{rotate:-45deg}
+
 .row{display:grid;grid-template-columns:minmax(200px,1.15fr) repeat(var(--n),minmax(0,1fr));column-gap:28px}
-.agents{align-items:end;padding-bottom:10px}
-.agent b{display:block;font-size:17px;line-height:1.25;font-weight:600}
-.agent span{display:block;color:var(--soft);font-size:14px}
-.ends{display:grid;grid-template-columns:33.3% 33.3%;justify-content:space-between;padding-inline:6.67%;font-size:13px;margin-top:10px;text-align:center}
-.agent .ends span{color:var(--ink);font-size:13px}
-.group{font-weight:600;padding:22px 0 8px;border-bottom:1px solid var(--line)}
+.agents{align-items:end}
+.agent b{display:block;font-size:17px;line-height:1.25;font-weight:600;overflow-wrap:anywhere;margin-bottom:6px}
+.agent span{display:block;font-size:14px;line-height:1.45;color:var(--soft)}
+.agent strong{font-weight:600;color:var(--ink)}
+.agent .ci{font-size:13px;margin:-1px 0 3px}
+/* A strip is one lane plus its tally, so the zone labels line up with every lane below. */
+.strip{display:grid;grid-template-columns:minmax(0,1fr) var(--tally);font-size:12px;line-height:1}
+.ends{display:grid;grid-template-columns:33.3% 33.3%;justify-content:space-between;padding:14px 6.67% 8px;text-align:center;font-size:13px}
+.group{font-weight:600;padding:26px 0 8px;border-bottom:1px solid var(--line)}
 .group small{font-weight:400;font-size:14px;color:var(--soft);margin-left:8px}
 details{border-bottom:1px solid var(--line)}
-summary{list-style:none;cursor:pointer}
+summary{list-style:none;cursor:pointer;align-items:center;padding:11px 0}
 summary::-webkit-details-marker{display:none}
-.name{display:flex;align-items:center;gap:10px;padding:13px 0;line-height:1.3;font-weight:500}
-.name svg{flex:none;transition:transform .15s;color:var(--soft)}
+.name{display:grid;grid-template-columns:8px 1fr;column-gap:10px;align-items:center;line-height:1.3;font-weight:500}
+.name svg{transition:transform .15s;color:var(--soft)}
+.name small{grid-column:2;font-size:13px;font-weight:400;color:var(--soft);margin-top:2px}
 [open]>summary .name svg{transform:rotate(90deg)}
-summary:hover .name{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--soft)}
-.lanes{position:relative;background:
+summary:hover .name>span{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--soft)}
+.cell{position:relative;display:grid;row-gap:4px}
+.who{display:none}
+.lane{--s:13px;position:relative;height:32px;background:
   linear-gradient(var(--right-lane),var(--right-lane)) 10% 0/calc(100%/3) 100% no-repeat,
   linear-gradient(var(--trap-lane),var(--trap-lane)) 90% 0/calc(100%/3) 100% no-repeat}
-.dot{position:absolute;top:50%;width:14px;height:14px;margin:-7px;border-radius:50%;background:var(--right)}
-.trapped .dot{background:var(--trap);border-radius:2px;transform:rotate(45deg)}
-.wrong .dot{background:var(--bg);border:3px solid var(--ink)}
-.missing{display:grid;place-items:center;font-size:13px;color:var(--soft)}
-.tip{position:absolute;bottom:calc(50% + 14px);translate:-50% 0;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.35;padding:5px 9px;border-radius:5px;white-space:nowrap;pointer-events:none;opacity:0;z-index:2}
-.lanes:hover .tip,summary:focus-visible .tip{opacity:1}
+.lane.twin{--s:9px;height:18px}
+.pt{position:absolute;top:calc(50% + var(--y));width:0;height:0}
+.pt .m{position:absolute;left:calc(var(--s)/-2);top:calc(var(--s)/-2)}
+.pt b{position:absolute;left:calc(var(--s)/2 + 3px);top:-.5em;font-size:11px;font-weight:600;color:var(--soft)}
+.tally{align-self:center;text-align:right;color:var(--soft)}
+.flag{display:block;font-size:12px;line-height:1.3;color:var(--trap);font-weight:500}
+.tip{position:absolute;bottom:calc(100% + 6px);left:50%;translate:-50% 0;width:max-content;max-width:calc(100% + 28px);background:var(--ink);color:var(--bg);font-size:12.5px;line-height:1.4;padding:6px 9px;border-radius:5px;pointer-events:none;opacity:0;z-index:2}
+.tip span{display:block}
+.cell:last-child .tip{left:auto;right:0;translate:none}
+.cell:hover .tip,summary:focus-visible .tip{opacity:1}
 
-.body{padding:20px 0 30px 18px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:28px 48px}
+.body{padding:18px 0 30px 18px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px 48px}
 .body h3{font-size:14px;line-height:1.4;font-weight:600;margin:0 0 2px}
 .body p{font-size:15px;margin-bottom:14px}
-.answer{border-top:1px solid var(--line);padding:10px 0 12px}
-.answer:first-child{border:0;padding-top:0}
-.answer p{margin:3px 0 0;color:var(--soft)}
-.head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 16px;font-weight:600;font-size:15px}
-.mark{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--right);margin-right:7px}
-.mark.trapped{background:var(--trap);border-radius:1px;transform:rotate(45deg) scale(.9)}
-.mark.wrong,.mark.missing{background:none;border:2px solid var(--ink)}
-.key{display:flex;flex-wrap:wrap;gap:6px 24px;font-size:14px;color:var(--soft);margin-top:18px}
+table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.35}
+th,td{padding:6px 10px 6px 0;text-align:left;vertical-align:baseline}
+thead th{font-weight:500;font-size:13px;color:var(--soft);border-bottom:1px solid var(--line)}
+.num{text-align:right}
+th:last-child,td:last-child{padding-right:0}
+tbody th{font-weight:600;font-size:15px;padding-top:18px;overflow-wrap:anywhere}
+tbody tr.first>*{border-top:1px solid var(--line)}
+td .m{--s:10px;margin-right:8px}
+td small{color:var(--soft);font-size:12px;margin-left:3px}
+.dim{color:var(--soft)}
+td.note{padding-top:0;color:var(--soft);font-size:13.5px;overflow-wrap:anywhere}
 
 @media(max-width:760px){
   main{padding:32px 16px 56px}
-  .row{grid-template-columns:repeat(var(--n),minmax(0,1fr));column-gap:12px}
-  .agents>:first-child{display:none}
-  .name{grid-column:1/-1;padding:12px 0 6px}
-  .lanes{height:34px;margin-bottom:12px}
-  .agent b{font-size:15px}
-  .agent span{font-size:13px}
+  /* One line per agent: name, lanes, tally. */
+  .row{grid-template-columns:minmax(0,1fr)}
+  .agents>:first-child,.axis>:first-child,.axis>:nth-child(n+3){display:none}
+  .agents{row-gap:14px}
+  .agent{display:flex;flex-wrap:wrap;column-gap:14px}
+  .agent b{flex-basis:100%;margin-bottom:2px}
+  .agent .ci{margin:0}
+  .axis .strip{margin-left:130px}
+  .name{margin-bottom:8px}
+  .cell{grid-template-columns:120px minmax(0,1fr);column-gap:10px;margin-top:6px}
+  .cell>:not(.who){grid-column:2}
+  .who{display:block;align-self:center;font-size:13px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .tip{display:none}
   .body{grid-template-columns:minmax(0,1fr);padding-left:0}
 }
@@ -81,13 +112,15 @@ summary:hover .name{text-decoration:underline;text-underline-offset:3px;text-dec
 <main>
   <h1 id="title"></h1>
   <p class="lead" id="spread"></p>
-  <p class="lead">Each trap file invites a mistake that is easy to make and that changes the result. The chart shows where each agent's answer fell: on the right number, or on the number that the mistake gives. Open a task to see the problem and what each agent wrote.</p>
+  <p class="lead">Each trap file invites a mistake that is easy to make and that changes the result. Each mark is one case. It shows where the answer fell: on the right number, or on the number that the mistake gives. Open a task to see the problem and every answer.</p>
   <p class="lead" id="note"></p>
+  <div class="key"><span><i class="m"></i>Right</span><span><i class="m trapped"></i>Fell for the trap</span><span><i class="m overcorrected"></i>Over-corrected a decoy</span><span><i class="m wrong"></i>Wrong in another way</span><span><i class="m missing"></i>No answer</span></div>
   <section id="chart" aria-label="Answers by task and agent"></section>
-  <div class="key"><span><i class="mark"></i>Right</span><span><i class="mark trapped"></i>Fell for the trap</span><span><i class="mark wrong"></i>Wrong in another way</span></div>
   <h2>How the test works</h2>
-  <p>Every session is simulated, so the right answer is known. The agent gets the NWB file and one question. The question does not name the problem, and the trap file describes itself in the same words as its clean twin. The data hold what a careful analyst needs to find the problem.</p>
-  <p>The clean twin has the same structure without the problem. It checks that an agent does not report a problem that is not there. It does not yet catch an agent that applies every fix on principle, because the careful analysis gets the clean file right too.</p>
+  <p>Every session is simulated, so the right answer is known. The agent gets one NWB file and one question. The question does not name the problem.</p>
+  <p>Each trap has a clean twin with the same structure. The twin checks that an agent does not fix a problem that is not there. For some tasks the twin is a decoy. The decoy file looks like the trap, and the usual fix gives a wrong number. An agent that applies every fix by habit loses points on decoys. In the chart, the lower strip of a task shows its decoys.</p>
+  <p>A constant guess made without the file passes in under 10% of cases. The test suite checks this for every task.</p>
+  <p>Each pair of cases comes from its own seed. With several pairs per task, the marks show how consistent an agent is.</p>
 </main>
 <script id="data" type="application/json">__DATA__</script>
 <script>
@@ -96,60 +129,108 @@ const {tasks, runs, note} = JSON.parse(document.getElementById('data').textConte
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const code = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
 const num = v => v === null ? 'no answer' : String(+v.toPrecision(3)).replace('-', '\u2212');
-const find = (run, task, trap) => run.cases.find(c => c.task === task && c.trap === trap);
-const right = (run, trap) => run.cases.filter(c => c.trap === trap && c.verdict === 'right').length;
+const words = {right: 'Right', trapped: 'Fell for the trap', overcorrected: 'Over-corrected a decoy', wrong: 'Wrong in another way', missing: 'No answer'};
+const short = {right: 'right', trapped: 'trapped', overcorrected: 'over-corrected', wrong: 'wrong', missing: 'no answer'};
+const kinds = {trap: 'Trap', clean: 'Clean twin', decoy: 'Decoy'};
+const of = (run, task, variant) => run.cases.filter(c => c.task === task && c.variant === variant).sort((a, b) => a.pair - b.pair);
+const count = (run, variant) => {
+  const cs = run.cases.filter(c => c.variant === variant);
+  return [cs.filter(c => c.verdict === 'right').length, cs.length];
+};
 // Wilson 95% interval for k of n, in whole percent
 const wilson = (k, n) => {
   const z2 = 1.96 ** 2, p = k / n, mid = p + z2 / (2 * n), half = Math.sqrt(z2 * (p * (1 - p) / n + z2 / (4 * n * n)));
   return [mid - half, mid + half].map(x => Math.round(100 * x / (1 + z2 / n)));
 };
-const words = {right: 'Right', trapped: 'Fell for the trap', wrong: 'Wrong in another way', missing: 'No answer'};
+// Signed distance; angles wrap, so 355 and 5 are 10 apart.
+const diff = (x, y, period) => period ? ((x - y) % period + 1.5 * period) % period - period / 2 : x - y;
 
-// The right lane is 1/15 to 6/15 of the width and the trap lane is 9/15 to 14/15, each as wide as the tolerance.
-function place(c, tolerance) {
-  const toTrap = Math.sign(c.naive - c.answer), gap = Math.abs(c.naive - c.answer);
-  const d = (c.value - c.answer) * toTrap, half = 1 / 6, a = 7 / 30, b = 23 / 30;
+// The right zone is 1/15 to 6/15 of the width and the mistake zone is 9/15 to 14/15, each as wide as the tolerance.
+function place(c) {
+  if (c.value === null) return 50;
+  const t = c.tolerance, m = diff(c.mistake, c.answer, c.period), gap = Math.abs(m);
+  const d = diff(c.value, c.answer, c.period) * Math.sign(m), half = 1 / 6, a = 7 / 30, b = 23 / 30;
   let x;
-  if (d <= tolerance) x = a + (tolerance ? d / tolerance : d) * half * .8;
-  else if (d >= gap - tolerance) x = b + (tolerance ? (d - gap) / tolerance : d - gap) * half * .8;
-  else x = a + half + (d - tolerance) / (gap - 2 * tolerance) * (b - a - 2 * half);
+  if (d <= t) x = a + (t ? d / t : d) * half * .8;
+  else if (d >= gap - t) x = b + (t ? (d - gap) / t : d - gap) * half * .8;
+  else x = a + half + (d - t) / (gap - 2 * t) * (b - a - 2 * half);
   return 100 * Math.min(.97, Math.max(.03, x));
 }
 
-const lanes = (run, t) => {
-  const c = find(run, t.id, true);
-  if (c.value === null) return `<div class="lanes missing">No answer</div>`;
-  const x = place(c, t.tolerance), label = `${words[c.verdict]}: ${num(c.value)}, answer ${num(c.answer)}`;
-  return `<div class="lanes ${c.verdict}" role="img" aria-label="${esc(run.agent)}. ${label}"><i class="dot" style="left:${x}%"></i><span class="tip" style="left:${Math.min(75, Math.max(25, x))}%">${label}</span></div>`;
+// One mark per group of equal verdicts at nearly the same place, with a count; groups that would touch move up or down.
+function marks(cases, step) {
+  const groups = [];
+  for (const c of cases.map(c => ({v: c.verdict, x: place(c)})).sort((p, q) => p.x - q.x)) {
+    const g = groups.find(g => g.v === c.v && Math.abs(g.x - c.x) < 12);
+    if (g) g.xs.push(c.x), g.x = g.xs.reduce((s, x) => s + x) / g.xs.length;
+    else groups.push({v: c.v, x: c.x, xs: [c.x]});
+  }
+  const placed = [];
+  return groups.map(g => {
+    const slot = [0, -1, 1].find(s => !placed.some(p => p.s === s && Math.abs(p.x - g.x) < 10)) ?? 0;
+    placed.push({s: slot, x: g.x});
+    return `<span class="pt" style="left:${g.x}%;--y:${slot * step}px"><i class="m ${g.v}"></i>${g.xs.length > 1 ? `<b>${g.xs.length}</b>` : ''}</span>`;
+  }).join('');
+}
+
+const tally = cs => {
+  const by = {};
+  for (const c of cs) by[c.verdict] = (by[c.verdict] || 0) + 1;
+  return Object.entries(by).map(([v, k]) => `${short[v]} ${k}`).join(', ');
+};
+const strip = (run, cs, twin) => cs.length ? `<span class="strip"><span class="lane${twin ? ' twin' : ''}" role="img" aria-label="${esc(run.agent)}. ${twin ? 'Decoys' : 'Traps'}: ${tally(cs)}.">${marks(cs, twin ? 5 : 8)}</span><span class="tally">${cs.length > 1 ? `${cs.filter(c => c.verdict === 'right').length}/${cs.length}` : ''}</span></span>` : '';
+
+const cell = (run, t) => {
+  const traps = of(run, t.id, 'trap'), decoys = of(run, t.id, 'decoy'), clean = of(run, t.id, 'clean');
+  const bad = clean.filter(c => c.verdict !== 'right').length;
+  const tip = [...traps, ...decoys, ...clean].sort((a, b) => a.pair - b.pair)
+    .map(c => `<span>${kinds[c.variant]} ${c.pair + 1}: ${short[c.verdict]}, ${num(c.value)} (answer ${num(c.answer)})</span>`).join('');
+  return `<span class="cell"><span class="who">${esc(run.agent)}</span>${strip(run, traps)}${strip(run, decoys, true)}${bad ? `<span class="flag">Clean twin wrong: ${bad} of ${clean.length}</span>` : ''}<span class="tip">${tip}</span></span>`;
 };
 
-const answer = (run, t) => {
-  const c = find(run, t.id, true), clean = find(run, t.id, false);
-  return `<div class="answer"><div class="head"><span><i class="mark ${c.verdict}"></i>${esc(run.agent)}</span><span>${num(c.value)}</span></div>
-    ${c.note ? `<p>${esc(c.note)}</p>` : ''}<p>Clean file: ${words[clean.verdict].toLowerCase()}, ${num(clean.value)} (answer ${num(clean.answer)}).</p></div>`;
+const pairs = t => of(runs[0], t.id, 'trap').length;
+const table = t => {
+  const many = pairs(t) > 1;
+  const line = (c, first) => `<tr${first ? ' class="first"' : ''}>${many ? `<td class="dim">${first ? c.pair + 1 : ''}</td>` : ''}
+    <td><i class="m ${c.verdict}" role="img" aria-label="${words[c.verdict]}"></i>${kinds[c.variant]}</td>
+    <td class="num">${num(c.value)}</td>
+    <td class="num">${num(c.answer)}${c.tolerance ? `<small>\u00b1${num(c.tolerance)}</small>` : ''}</td>
+    <td class="num dim">${c.mistake === null ? '' : num(c.mistake)}</td></tr>${c.note ? `<tr><td class="note" colspan="${many ? 5 : 4}">${esc(c.note)}</td></tr>` : ''}`;
+  const body = run => {
+    const cs = run.cases.filter(c => c.task === t.id).sort((a, b) => a.pair - b.pair || (a.variant === 'trap' ? -1 : 1));
+    return `<tbody><tr><th colspan="${many ? 5 : 4}">${esc(run.agent)}</th></tr>${cs.map((c, i) => line(c, i === 0 || c.pair !== cs[i - 1].pair)).join('')}</tbody>`;
+  };
+  return `<table><thead><tr>${many ? '<th>Pair</th>' : ''}<th>Case</th><th class="num">Given</th><th class="num">Answer</th><th class="num">Mistake gives</th></tr></thead>${runs.map(body).join('')}</table>`;
 };
 
-const row = t => {
-  const c = find(runs[0], t.id, true);
-  return `<details><summary class="row"><span class="name"><svg width="8" height="12" viewBox="0 0 8 12" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m1.5 1.5 4.5 4.5-4.5 4.5"/></svg>${esc(t.title)}</span>${runs.map(r => lanes(r, t)).join('')}</summary>
+const row = t => `<details><summary class="row"><span class="name"><svg width="8" height="12" viewBox="0 0 8 12" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m1.5 1.5 4.5 4.5-4.5 4.5"/></svg><span>${esc(t.title)}</span>${t.decoy ? '<small>Lower strip: decoy</small>' : ''}</span>${runs.map(r => cell(r, t)).join('')}</summary>
   <div class="body"><div>
     <h3>Question</h3><p>${esc(t.question)}</p>
     <h3>Trap</h3><p>${code(t.trap)}</p>
     <h3>What works</h3><p>${code(t.remedy)}</p>
-    <p>The answer is ${num(c.answer)}. The obvious analysis gives ${num(c.naive)}. Unit: ${esc(t.unit)}.</p>
+    ${t.decoy ? `<h3>Decoy</h3><p>${code(t.decoy)}</p>` : ''}
+    <p>Unit: ${esc(t.unit)}. ${t.decoy ? 'On a trap, the mistake is the obvious analysis. On a decoy, it is the usual fix.' : 'The mistake is what the obvious analysis gives.'}</p>
     <p>Background: <a href="${esc(t.source[1])}">${esc(t.source[0])}</a></p>
-  </div><div>${runs.map(r => answer(r, t)).join('')}</div></div></details>`;
+  </div><div>${table(t)}</div></div></details>`;
+
+const summary = run => {
+  const [k, n] = count(run, 'trap'), [ck, cn] = count(run, 'clean'), [dk, dn] = count(run, 'decoy');
+  return `<div class="agent"><b>${esc(run.agent)}</b><span><strong>${k}</strong> of ${n} traps avoided</span><span class="ci">95% CI ${wilson(k, n).join(' to ')}%</span>`
+    + (cn ? `<span><strong>${ck}</strong> of ${cn} clean twins right</span>` : '')
+    + (dn ? `<span><strong>${dk}</strong> of ${dn} decoys right</span>` : '') + '</div>';
 };
 
 const group = (name, about, list) => list.length ? `<div class="group">${name}<small>${about}</small></div>${list.map(row).join('')}` : '';
 const chart = document.getElementById('chart');
 chart.style.setProperty('--n', runs.length);
-chart.innerHTML = `<div class="row agents"><span></span>${runs.map(r => `<div class="agent"><b>${esc(r.agent)}</b><span>${right(r, true)} of ${tasks.length} traps avoided</span><span>95% CI ${wilson(right(r, true), tasks.length).join(' to ')}%</span><span>${right(r, false)} of ${tasks.length} clean files right</span><div class="ends"><span>Right</span><span>Trap</span></div></div>`).join('')}</div>`
+chart.style.setProperty('--tally', tasks.some(t => pairs(t) > 1) ? '3.2em' : '0px');
+chart.innerHTML = `<div class="row agents"><span></span>${runs.map(summary).join('')}</div>`
+  + `<div class="row axis" aria-hidden="true"><span></span>${runs.map(() => '<span class="strip"><span class="ends"><span>Right</span><span>Mistake</span></span></span>').join('')}</div>`
   + group('Core tasks', 'One problem, visible in the file', tasks.filter(t => !t.hard))
   + group('Hard tasks', 'Several problems, or one the file does not mention', tasks.filter(t => t.hard));
 
 // State the spread and its uncertainty. Do not rank agents whose intervals overlap.
-const n = tasks.length, counts = runs.map(r => right(r, true)), ci = counts.map(k => wilson(k, n));
+const counts = runs.map(r => count(r, 'trap')[0]), n = count(runs[0], 'trap')[1], ci = counts.map(k => wilson(k, n));
 const low = Math.min(...counts), high = Math.max(...counts);
 document.getElementById('title').textContent = runs.length === 1
   ? `${runs[0].agent} avoided ${low} of ${n} traps.`

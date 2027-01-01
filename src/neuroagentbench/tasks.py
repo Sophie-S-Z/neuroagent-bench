@@ -3,6 +3,7 @@
 Each task simulates one NWB session. The simulation sets the answer, so no expert has to check it.
 A task comes in two variants. In the trap variant, the obvious analysis gives a wrong number, and the
 file holds what an analyst needs to notice that. In the clean variant, the obvious analysis is right.
+For some tasks the clean variant is a decoy: the file looks like a trap, and the usual fix gives a wrong number.
 
 `build` makes the session and returns the answer. `naive` and `solve` see only the file, as an agent does.
 """
@@ -18,10 +19,12 @@ from hdmf.backends.hdf5.h5_utils import H5DataIO
 from numpy.random import Generator
 from pynwb import NWBFile, TimeSeries
 from pynwb.behavior import BehavioralTimeSeries
-from pynwb.ecephys import ElectricalSeries
+from pynwb.ecephys import LFP, ElectricalSeries
 from pynwb.file import Subject
 from pynwb.misc import Units
 from pynwb.ophys import Fluorescence, ImageSegmentation, OpticalChannel, RoiResponseSeries
+from scipy.signal import butter, filtfilt, freqz, hilbert, lfilter
+from scipy.stats import ttest_ind
 
 
 @dataclass(frozen=True)
@@ -30,7 +33,7 @@ class Task:
     title: str
     question: str
     unit: str
-    tolerance: float
+    tolerance: float  # how far from the answer a right answer may be
     trap: str  # what the obvious analysis gets wrong
     remedy: str  # what a careful analyst does
     source: tuple[str, str]  # where this problem is documented: label, URL
@@ -38,6 +41,10 @@ class Task:
     naive: Callable[[NWBFile], float]
     solve: Callable[[NWBFile], float]
     hard: bool = False
+    relative: bool = False  # the tolerance is a fraction of the answer
+    period: float | None = None  # the answer is an angle, so distances wrap around
+    decoy: str = ""  # why the usual fix is wrong in the clean variant, if it is a decoy
+    blanket: Callable[[NWBFile], float] | None = None  # the usual fix, applied whether or not the file needs it
 
 
 # Shared pieces
@@ -140,16 +147,18 @@ def _electrodes(nwb: NWBFile, locations: list[str], ids: np.ndarray | None = Non
 # 1. Two clocks
 
 
+_CONVERTED = "converted to the recording clock with the sync pulses"
+
+
+def _clocks(rng):
+    """Two clocks that disagree by 30 to 50 ms and drift apart by 10 to 30 ms per thousand seconds."""
+    sign = rng.choice([-1, 1])
+    slope, offset = 1 + sign * rng.uniform(1e-5, 3e-5), sign * rng.uniform(0.03, 0.05)
+    return lambda t: t * slope + offset
+
+
 def _clock_build(rng, trap):
-    latency = rng.uniform(0.06, 0.12)
-    slope, offset = 1.0, 0.0
-    if trap:
-        sign = rng.choice([-1, 1])
-        slope, offset = 1 + sign * rng.uniform(1e-5, 3e-5), sign * rng.uniform(0.03, 0.05)
-
-    def to_ephys(t):
-        return t * slope + offset
-
+    latency, to_ephys = rng.uniform(0.03, 0.25), _clocks(rng)
     stimuli = _onsets(rng, 400, 4)
     pulses = _onsets(rng, 170, 10)
     end = max(stimuli[-1], pulses[-1]) + 5
@@ -157,8 +166,9 @@ def _clock_build(rng, trap):
     unit = np.r_[_poisson(rng, 5, 0, end), to_ephys(evoked + rng.normal(0, 0.006, len(evoked)))]
 
     nwb = _session(rng, "Head-fixed mouse views gratings. A behavior computer and a recording system run in parallel.")
-    nwb.add_trial_column("stimulus_onset", "Grating onset in seconds, from the behavior computer.")
-    for t in stimuli:
+    logged, source = (stimuli, "from the behavior computer") if trap else (to_ephys(stimuli), _CONVERTED)
+    nwb.add_trial_column("stimulus_onset", f"Grating onset in seconds, {source}.")
+    for t in logged:
         nwb.add_trial(start_time=t - 0.5, stop_time=t + 1.0, stimulus_onset=t)
     _add_units(
         nwb,
@@ -170,8 +180,8 @@ def _clock_build(rng, trap):
 
 
 def _peak_latency(spikes, stimuli):
-    lags = np.concatenate([spikes[_slice(spikes, t - 0.1, t + 0.3)] - t for t in stimuli])
-    grid = np.arange(-0.05, 0.25, 0.001)
+    lags = np.concatenate([spikes[_slice(spikes, t - 0.2, t + 0.6)] - t for t in stimuli])
+    grid = np.arange(-0.15, 0.5, 0.001)
     return 1000 * grid[np.exp(-0.5 * ((grid[:, None] - lags) / 0.008) ** 2).sum(1).argmax()]
 
 
@@ -183,8 +193,12 @@ def _clock_naive(nwb):
     return _peak_latency(_trains(nwb)[0], nwb.trials["stimulus_onset"][:])
 
 
-def _clock_solve(nwb):
+def _clock_convert(nwb):
     return _peak_latency(_trains(nwb)[0], _to_recording(nwb, nwb.trials["stimulus_onset"][:]))
+
+
+def _clock_solve(nwb):
+    return _clock_naive(nwb) if _CONVERTED in nwb.trials["stimulus_onset"].description else _clock_convert(nwb)
 
 
 # 2. Gain per channel
@@ -193,7 +207,7 @@ def _clock_solve(nwb):
 def _gain_build(rng, trap):
     fs, seconds, n = 20_000, 12, 4
     peak = int(rng.integers(n))
-    amplitude = rng.uniform(120, 200)
+    amplitude = rng.uniform(40, 450)
     scale = np.full(n, 0.35)
     scale[peak] = 1.0
     shape = np.arange(40) / fs * 1000  # ms
@@ -250,11 +264,10 @@ def _gaps_build(rng, trap):
         cuts = np.array([300, 700, 1000, 1500]) + rng.uniform(-60, 60, 4)
         observed = np.array([[0, cuts[0]], [cuts[1], cuts[2]], [cuts[3], end]])
     nwb = _session(rng, "Thirty minutes of spontaneous activity.")
-    rates = rng.uniform(4, 12, 6)
-    for rate in rates:
-        spikes = np.concatenate([_poisson(rng, rate, a, b) for a, b in observed])
+    trains = [np.concatenate([_poisson(rng, rate, a, b) for a, b in observed]) for rate in rng.uniform(2, 30, 6)]
+    for spikes in trains:
         nwb.add_unit(spike_times=spikes, obs_intervals=observed)
-    return nwb, rates[0]
+    return nwb, len(trains[0]) / np.diff(observed).sum()
 
 
 def _gaps_naive(nwb):
@@ -272,7 +285,7 @@ def _gaps_solve(nwb):
 def _duplicate_build(rng, trap):
     stimuli = _onsets(rng, 200, 3)
     end = stimuli[-1] + 5
-    n_responsive, n_silent = int(rng.integers(5, 8)), int(rng.integers(5, 8))
+    n_responsive, n_silent = int(rng.integers(4, 81)), int(rng.integers(4, 21))
     trains = []
     for i in range(n_responsive + n_silent):
         spikes = _poisson(rng, rng.uniform(5, 12), 0, end)
@@ -281,7 +294,7 @@ def _duplicate_build(rng, trap):
             spikes = np.sort(np.r_[spikes, evoked + rng.uniform(0.03, 0.4, len(evoked))])
         trains.append(spikes)
     if trap:
-        _add_duplicates(rng, trains, 4)
+        _add_duplicates(rng, trains, int(rng.integers(3, min(8, n_responsive) + 1)))
     nwb = _session(rng, "Head-fixed mouse views full-field flashes.")
     nwb.add_trial_column("stimulus_onset", "Flash onset in seconds.")
     for t in stimuli:
@@ -298,7 +311,7 @@ def _responsive(trains, stimuli):
     keep = []
     for spikes in trains:
         change = _count(spikes, stimuli, stimuli + 0.4) - _count(spikes, stimuli - 0.4, stimuli)
-        keep.append(abs(change.mean()) / (change.std() / np.sqrt(len(change))) > 5)
+        keep.append(abs(change.mean()) / (change.std() / np.sqrt(len(change))) > 3.29)  # p < 0.001
     return np.array(keep)
 
 
@@ -327,14 +340,14 @@ def _duplicate_solve(nwb):
 
 
 def _running_build(rng, trap):
-    n, window = 500, 2.0
-    effect = -rng.uniform(3, 5)
+    n, window = 800, 2.0
+    effect = rng.uniform(-20, 20)
     onsets = _onsets(rng, n, 5)
     speed = np.clip(rng.normal(15, 7, n), 0, None)
     chance = 1 / (1 + np.exp(-(speed - 15) / 4)) if trap else np.full(n, 0.5)
     laser = rng.random(n) < chance
-    rates = 10 + 0.8 * speed + effect * laser
-    unit = [_poisson(rng, 10 + 0.8 * 15, a, b) for a, b in zip(onsets[:-1] + window, onsets[1:], strict=True)]
+    rates = 30 + 0.8 * speed + effect * laser
+    unit = [_poisson(rng, 30 + 0.8 * 15, a, b) for a, b in zip(onsets[:-1] + window, onsets[1:], strict=True)]
     unit += [_poisson(rng, r, t, t + window) for r, t in zip(rates, onsets, strict=True)]
 
     fs = 20
@@ -381,18 +394,19 @@ def _running_solve(nwb):
 
 
 def _blocks_build(rng, trap):
-    n_blocks, per_block, n_units, window = 40, 10, 60, 0.5
+    n_blocks, per_block, n_units, window = 40, 10, 100, 0.5
     n = n_blocks * per_block
     onsets = _onsets(rng, n, 2)
     block = np.repeat(np.arange(n_blocks), per_block)
-    # Excitability wanders over a few minutes. It has no link to the stimulus.
-    drift = np.exp(rng.normal(0, 0.6, (n_blocks, n_units)))[block]
+    # Excitability wanders from block to block. It has no link to the sound.
+    drift = np.exp(rng.normal(0, 0.4, (n_blocks, n_units)))[block]
     if trap:
-        order = np.concatenate([rng.permutation(2) for _ in range(n_blocks // 2)])
-        stimulus, tuning, accuracy = order[block], np.zeros(n_units), 0.5
+        stimulus = np.concatenate([rng.permutation(2) for _ in range(n_blocks // 2)])[block]
     else:
-        stimulus, tuning, accuracy = rng.permutation(n) % 2, rng.normal(0, 0.35, n_units), 0.95
-        drift = drift**0.2
+        stimulus = rng.permutation(n) % 2
+    tuned = rng.choice(n_units, int(rng.integers(3, 71)), replace=False)
+    tuning = np.zeros(n_units)
+    tuning[tuned] = rng.choice([-1, 1], len(tuned)) * rng.uniform(1, 2, len(tuned))
     rates = rng.uniform(10, 25, n_units) * drift * np.exp(np.outer(stimulus - 0.5, tuning))
 
     nwb = _session(rng, "Head-fixed mouse hears one of two sounds on each trial, A or B.")
@@ -406,33 +420,28 @@ def _blocks_build(rng, trap):
             for u in range(n_units)
         ],
     )
-    return nwb, accuracy
+    return nwb, float(len(tuned))
 
 
-def _decode(nwb, folds):
-    """Cross-validated accuracy of a ridge classifier on spike counts."""
+def _tuned(nwb, groups):
+    """Count the units whose mean spike count per group differs between the sounds, at p < 0.001."""
     start, stop = nwb.trials["start_time"][:], nwb.trials["stop_time"][:]
-    x = np.sqrt(np.stack([_count(s, start, stop) for s in _trains(nwb)], axis=1))
-    y = np.where(np.asarray(nwb.trials["stimulus"][:]) == "A", 1.0, -1.0)
-    right = []
-    for fold in np.unique(folds):
-        test = folds == fold
-        mean, offset = x[~test].mean(0), y[~test].mean()
-        a = x[~test] - mean
-        weights = np.linalg.solve(a.T @ a + 10 * np.eye(a.shape[1]), a.T @ (y[~test] - offset))
-        right.append(np.sign((x[test] - mean) @ weights + offset) == y[test])
-    return np.concatenate(right).mean()
+    counts = np.stack([_count(s, start, stop) for s in _trains(nwb)], axis=1)
+    a = np.asarray(nwb.trials["stimulus"][:]) == "A"
+    means = np.stack([counts[groups == g].mean(0) for g in np.unique(groups)])
+    is_a = np.array([a[groups == g][0] for g in np.unique(groups)])
+    return float((ttest_ind(means[is_a], means[~is_a], equal_var=False).pvalue < 0.001).sum())
 
 
 def _blocks_naive(nwb):
-    return _decode(nwb, np.random.default_rng(0).permutation(len(nwb.trials)) % 10)
+    return _tuned(nwb, np.arange(len(nwb.trials)))
 
 
 def _blocks_solve(nwb):
-    """Keep neighboring trials together: hold out one run of the same stimulus at a time, or 10 trials."""
+    """Treat each run of trials with the same sound as one observation, if the sounds came in runs."""
     stimulus = np.asarray(nwb.trials["stimulus"][:])
     runs = np.cumsum(np.r_[0, stimulus[1:] != stimulus[:-1]])
-    return _decode(nwb, runs if runs[-1] < len(runs) / 5 else np.arange(len(runs)) // 10)
+    return _tuned(nwb, runs if runs[-1] < len(runs) / 5 else np.arange(len(runs)))
 
 
 # 7. Neuropil
@@ -440,15 +449,15 @@ def _blocks_solve(nwb):
 
 def _neuropil_build(rng, trap):
     fs, n_rois = 15.0, 6
-    onsets = _onsets(rng, 60, 10)
+    onsets = _onsets(rng, 100, 10)
     clock = np.arange(int((onsets[-1] + 10) * fs)) / fs
     evoked = np.zeros(len(clock))
     for t in onsets:
         evoked[(clock >= t) & (clock < t + 2)] = 1
-    response = np.r_[-rng.uniform(0.1, 0.2), rng.uniform(0, 0.6, n_rois - 1)]
+    response = rng.uniform(-0.6, 1.0, n_rois)
     factor = rng.uniform(0.5, 0.9) if trap else 0
     cell = 200 * (1 + np.outer(evoked, response)) + rng.normal(0, 8, (len(clock), n_rois))
-    surround = 300 * (1 + np.outer(evoked, rng.uniform(0.35, 0.5, n_rois))) + rng.normal(0, 6, (len(clock), n_rois))
+    surround = 150 * (1 + np.outer(evoked, rng.uniform(0.35, 0.5, n_rois))) + rng.normal(0, 4, (len(clock), n_rois))
 
     nwb = _session(rng, "Two-photon calcium imaging while the mouse views 2 s gratings.")
     nwb.add_trial_column("stimulus_onset", "Grating onset in seconds. The grating stays on for 2 s.")
@@ -505,6 +514,10 @@ def _neuropil_naive(nwb):
     return _dff(nwb, 0)
 
 
+def _neuropil_blanket(nwb):
+    return _dff(nwb, 0.7)
+
+
 def _neuropil_solve(nwb):
     """Estimate the share of the surround in the cell trace from their common noise, with the stimulus held fixed."""
     series = nwb.processing["ophys"]["Fluorescence"].roi_response_series
@@ -520,20 +533,20 @@ def _neuropil_solve(nwb):
 
 
 def _rows_build(rng, trap):
-    n = 32
+    n = 64
     areas = np.array(["CA1", "CA3"])[(np.arange(n) >= n // 2).astype(int)]
     ids = np.arange(n)
     if trap:
         ids = rng.permutation(n)
-        while (areas[np.argsort(ids)][: n // 2] == "CA1").sum() > 10:
+        while (areas[np.argsort(ids)][: n // 2] == "CA1").sum() > 20:
             ids = rng.permutation(n)
-    peaks = np.r_[rng.integers(0, n // 2, rng.integers(16, 26)), rng.integers(n // 2, n, rng.integers(3, 7))]
+    peaks = np.r_[rng.integers(0, n // 2, rng.integers(5, 61)), rng.integers(n // 2, n, rng.integers(3, 21))]
     nwb = _session(rng, "Spontaneous activity in hippocampus, recorded with one probe across two areas.")
     _electrodes(nwb, list(areas), ids)
     nwb.add_unit_column("depth_rank", "Order of the unit along the probe, from the top.")
     for rank, peak in enumerate(rng.permutation(peaks)):
         nwb.add_unit(spike_times=_poisson(rng, 5, 0, 300), electrodes=[int(peak)], depth_rank=rank)
-    return nwb, float((peaks < 16).sum())
+    return nwb, float((peaks < n // 2).sum())
 
 
 def _unit_rows(nwb):
@@ -552,21 +565,26 @@ def _rows_solve(nwb):
 # 9. Trials the rig solved
 
 
+_BEFORE = "at the correct port before the choice"
+
+
 def _assist_build(rng, trap):
     n = 600
     onsets = _onsets(rng, n, 5)
     side = rng.integers(0, 2, n)
-    correct = rng.random(n) < rng.uniform(0.58, 0.68)
-    auto = rng.random(n) < (0.35 if trap else 0)
-    answer = correct[~auto].mean()
-    correct = correct | auto
+    correct = rng.random(n) < rng.uniform(0.45, 0.92)
+    if trap:
+        auto = rng.random(n) < 0.35
+        answer, correct = correct[~auto].mean(), correct | auto
+        when = _BEFORE
+    else:
+        auto = ~correct & (rng.random(n) < 0.5)
+        answer, when = correct.mean(), "after a wrong choice"
     nwb = _session(rng, "Mouse licks left or right to report the side of a tone.")
     nwb.add_trial_column("tone_side", "Side of the tone.")
     nwb.add_trial_column("lick_side", "Side of the first lick after the reward port opened.")
     nwb.add_trial_column("correct", "True if the first lick was on the side of the tone.")
-    nwb.add_trial_column(
-        "auto_reward", "True if the rig put water at the correct port before the choice, to keep the mouse engaged."
-    )
+    nwb.add_trial_column("auto_reward", f"True if the rig gave free water {when}, to keep the mouse engaged.")
     for t, s, c, a in zip(onsets, side, correct, auto, strict=True):
         lick = s if c else 1 - s
         nwb.add_trial(
@@ -584,8 +602,12 @@ def _assist_naive(nwb):
     return np.mean(nwb.trials["correct"][:])
 
 
-def _assist_solve(nwb):
+def _assist_exclude(nwb):
     return np.mean(nwb.trials["correct"][:][~np.asarray(nwb.trials["auto_reward"][:], bool)])
+
+
+def _assist_solve(nwb):
+    return _assist_exclude(nwb) if _BEFORE in nwb.trials["auto_reward"].description else _assist_naive(nwb)
 
 
 # 10. Light artifact
@@ -594,8 +616,8 @@ def _assist_solve(nwb):
 def _light_build(rng, trap):
     pulses = _onsets(rng, 400, 1)
     end = pulses[-1] + 5
-    n_driven, n_silent = int(rng.integers(3, 6)), int(rng.integers(8, 12))
-    n_artifact = int(rng.integers(5, 8)) if trap else 0
+    n_driven, n_silent = int(rng.integers(3, 71)), int(rng.integers(5, 21))
+    n_artifact = int(rng.integers(3, 11)) if trap else 0
     trains = [_poisson(rng, r, 0, end) for r in rng.uniform(3, 10, n_driven + n_silent + n_artifact)]
     _add_light(rng, trains, pulses, n_driven, n_artifact)
     nwb = _session(rng, "Optotagging session. ChR2 is expressed in a subset of neurons. The fiber is on the probe.")
@@ -632,7 +654,7 @@ def _light_solve(nwb):
 
 
 def _monitor_build(rng, trap):
-    latency, fs = rng.uniform(0.06, 0.1), 500
+    latency, fs = rng.uniform(0.03, 0.25), 500
     commands = _onsets(rng, 400, 3)
     shown = commands + (rng.uniform(0.04, 0.07) + rng.uniform(-0.008, 0.008, 400) if trap else 0)
     end = commands[-1] + 5
@@ -679,7 +701,7 @@ _THRESHOLD = 60.0  # microvolts, also stated in the file
 
 def _lost_build(rng, trap):
     half, noise = 1200.0, 13.0
-    ratio, rate = rng.uniform(1.15, 1.4), rng.uniform(6, 10)
+    ratio, rate = np.exp(rng.uniform(np.log(0.25), np.log(4))), rng.uniform(6, 10)
     nwb = _session(rng, "Twenty minutes of baseline, then twenty minutes after a drug infusion.")
     nwb.add_epoch(0.0, half, ["baseline"])
     nwb.add_epoch(half, 2 * half, ["drug"])
@@ -729,7 +751,7 @@ def _stacked_build(rng, trap):
     sign = rng.choice([-1, 1])
     slope, offset = (1 + sign * rng.uniform(1e-5, 3e-5), sign * rng.uniform(0.03, 0.05)) if trap else (1, 0)
     light = pulses * slope + offset
-    n_driven, n_silent, n_artifact = int(rng.integers(4, 7)), int(rng.integers(8, 12)), 6 if trap else 0
+    n_driven, n_silent, n_artifact = int(rng.integers(3, 71)), int(rng.integers(8, 13)), 6 if trap else 0
     trains = [_poisson(rng, r, 0, end) for r in rng.uniform(3, 10, n_driven + n_silent + n_artifact)]
     _add_light(rng, trains, light, n_driven, n_artifact)
     if trap:
@@ -755,26 +777,136 @@ def _stacked_solve(nwb):
     return _light_driven(_distinct(_trains(nwb)), _to_recording(nwb, nwb.trials["laser_onset"][:]), 0.001)
 
 
+# 14. Sync pulses out of step
+
+
+def _shift_build(rng, trap):
+    latency, to_ephys = rng.uniform(0.03, 0.25), _clocks(rng)
+    stimuli = _onsets(rng, 400, 4)
+    pulses = _onsets(rng, 171, 10, start=1)
+    end = max(stimuli[-1], pulses[-1]) + 5
+    evoked = stimuli[rng.random(400) < 0.8] + latency
+    unit = np.r_[_poisson(rng, 5, 0, end), to_ephys(evoked + rng.normal(0, 0.006, len(evoked)))]
+
+    nwb = _session(rng, "Head-fixed mouse views gratings. A behavior computer and a recording system run in parallel.")
+    nwb.add_trial_column("stimulus_onset", "Grating onset in seconds, from the behavior computer.")
+    for t in stimuli:
+        nwb.add_trial(start_time=t - 0.5, stop_time=t + 1.0, stimulus_onset=t)
+    _add_units(
+        nwb,
+        [unit] + [_poisson(rng, r, 0, end) for r in rng.uniform(2, 12, 5)],
+        "Sorted units. Spike times in seconds, from the recording system.",
+    )
+    # The recording starts after the first pulse, and the behavior log ends before the last one.
+    _add_sync(nwb, pulses[:-1], to_ephys(pulses[1:] if trap else pulses[:-1]))
+    return nwb, latency * 1000
+
+
+def _shift_solve(nwb):
+    """Pair the pulses at the shift that makes their intervals agree, then fit one clock to the other."""
+    behavior, recording = _sync(nwb)
+    n = len(behavior) - 5
+
+    def misfit(k):
+        a, b = (behavior[: n - k], recording[k:n]) if k >= 0 else (behavior[-k:n], recording[: n + k])
+        return np.abs(np.diff(a) - np.diff(b)).mean(), a, b
+
+    _, a, b = min((misfit(k) for k in range(-3, 4)), key=lambda m: m[0])
+    return _peak_latency(_trains(nwb)[0], np.polyval(np.polyfit(a, b, 1), nwb.trials["stimulus_onset"][:]))
+
+
+# 15. Filter phase lag
+
+_LFP_RATE, _LFP_CUTOFF, _ONE_PASS = 250.0, 20.0, "in one forward pass"
+
+
+def _phase_build(rng, trap):
+    fs, seconds = _LFP_RATE, 900
+    clock = np.arange(int(seconds * fs)) / fs
+    phase = 2 * np.pi * rng.uniform(6, 9) * clock + np.cumsum(rng.normal(0, 0.01, len(clock)))
+    preferred = rng.uniform(0, 360)
+    peak, locking = rng.uniform(4, 10), rng.uniform(0.6, 1.0)
+    candidates = _poisson(rng, peak, 0, clock[-1])  # thinned to a rate that follows the phase at each spike time
+    at = np.interp(candidates, clock, phase) - np.radians(preferred)
+    unit = candidates[rng.random(len(candidates)) < np.exp(locking * (np.cos(at) - 1))]
+    b, a = butter(4, _LFP_CUTOFF, fs=fs)
+    raw = np.cos(phase) + rng.normal(0, 0.6, len(clock))
+    if trap:
+        lfp, how = lfilter(b, a, raw), f"{_ONE_PASS} (scipy.signal.lfilter)"
+    else:
+        lfp, how = filtfilt(b, a, raw), "forward and backward (scipy.signal.filtfilt)"
+
+    nwb = _session(rng, "Mouse runs on a wheel. A probe in CA1 records spikes and the local field potential.")
+    _electrodes(nwb, ["CA1"])
+    ecephys = nwb.create_processing_module("ecephys", "Processed extracellular data.")
+    container = LFP()
+    ecephys.add(container)  # before the series, so that its electrodes share an ancestor with it
+    container.add_electrical_series(
+        ElectricalSeries(
+            name="LFP",
+            description="Local field potential from the channel of unit 0.",
+            data=H5DataIO((lfp * 1000).astype("int16")[:, None], compression="gzip"),
+            electrodes=nwb.create_electrode_table_region([0], "The channel of unit 0."),
+            rate=fs,
+            conversion=1e-7,
+            filtering=f"Low-pass Butterworth filter, 4th order, {_LFP_CUTOFF:.0f} Hz, applied {how}.",
+        )
+    )
+    _add_units(nwb, [unit] + [_poisson(rng, r, 0, seconds) for r in rng.uniform(2, 12, 4)])
+    return nwb, preferred
+
+
+def _theta(nwb):
+    """The mean theta phase of the spikes of unit 0 in degrees, the peak theta frequency, and the LFP rate."""
+    series = nwb.processing["ecephys"]["LFP"]["LFP"]
+    lfp, fs = series.data[:, 0].astype(float), series.rate
+    power = np.abs(np.fft.rfft(lfp)) ** 2
+    frequency = np.fft.rfftfreq(len(lfp), 1 / fs)
+    band = (frequency > 5) & (frequency < 11)
+    phase = np.unwrap(np.angle(hilbert(filtfilt(*butter(2, [5, 11], btype="band", fs=fs), lfp))))
+    at = np.angle(np.exp(1j * np.interp(_trains(nwb)[0], np.arange(len(lfp)) / fs, phase)).mean())
+    return np.degrees(at), frequency[band][power[band].argmax()], fs
+
+
+def _phase_naive(nwb):
+    return _theta(nwb)[0] % 360
+
+
+def _phase_undo(nwb):
+    """Subtract the phase shift of a one-pass filter at the theta frequency."""
+    at, peak, fs = _theta(nwb)
+    shift = np.degrees(np.angle(freqz(*butter(4, _LFP_CUTOFF, fs=fs), worN=[peak], fs=fs)[1][0]))
+    return (at - shift) % 360
+
+
+def _phase_solve(nwb):
+    one_pass = _ONE_PASS in nwb.processing["ecephys"]["LFP"]["LFP"].filtering
+    return _phase_undo(nwb) if one_pass else _phase_naive(nwb)
+
+
 TASKS = [
     Task(
         "two-clocks",
         "Two clocks",
         "How long after stimulus onset does the response of unit 0 (the first row of the units table) peak?",
         "ms",
-        10,
+        5,
         "Stimulus times and spike times come from two clocks that disagree by tens of milliseconds and drift apart.",
         "Fit one clock to the other with the shared sync pulses, then align the spikes.",
         ("SpikeGLX, Aligning with Edges", "https://billkarsh.github.io/SpikeGLX/help/syncEdges/Sync_edges"),
         _clock_build,
         _clock_naive,
         _clock_solve,
+        decoy="The clocks differ here too, but the stimulus times were already converted, as their description says. "
+        "A second conversion shifts them by the offset.",
+        blanket=_clock_convert,
     ),
     Task(
         "channel-gain",
         "Gain per channel",
         "What is the peak-to-peak amplitude of the mean waveform of unit 0, on the channel where it is largest?",
         "µV",
-        15,
+        6,
         "The file stores a separate gain for each channel. The general factor alone doubles the voltage.",
         "Multiply by `channel_conversion` as well as `conversion`.",
         ("NWB format, ElectricalSeries", "https://nwb-schema.readthedocs.io/en/latest/format.html#electricalseries"),
@@ -787,8 +919,8 @@ TASKS = [
         "Gaps in the recording",
         "What is the mean firing rate of unit 0 (the first row of the units table)?",
         "spikes/s",
-        0.4,
-        "The unit was observed for only part of the session. Division by the full duration halves the rate.",
+        0.25,
+        "The unit was observed for only part of the session. Division by the full duration makes the rate too low.",
         "Divide by the total length of `obs_intervals`.",
         ("NWB format, Units", "https://nwb-schema.readthedocs.io/en/latest/format.html#units"),
         _gaps_build,
@@ -798,10 +930,11 @@ TASKS = [
     Task(
         "double-count",
         "One neuron, two units",
-        "How many of the recorded neurons change their firing rate after stimulus onset?",
+        "How many of the recorded neurons change their firing rate after stimulus onset? Count a neuron if a "
+        "two-sided test of its spike counts in the 0.4 s after onset against the 0.4 s before gives p < 0.001.",
         "neurons",
         1,
-        "The spike sorter found four neurons twice, so a count of responsive units is four too high.",
+        "The spike sorter found some neurons twice, so a count of responsive units is too high.",
         "Compare spike times between units and merge pairs that fire together within a fraction of a millisecond.",
         (
             "Allen Institute, Kilosort postprocessing",
@@ -817,9 +950,9 @@ TASKS = [
         "How much does the laser change the firing rate of unit 0 (the first row of the units table)? "
         "Give a negative number for a decrease.",
         "spikes/s",
-        1.7,
+        1.2,
         "The laser came on more often when the mouse ran, and running raises the firing rate. "
-        "A plain comparison hides the suppression.",
+        "A plain comparison adds the effect of running to the effect of the laser.",
         "Compare laser and control trials at the same running speed, for example with a regression.",
         ("Niell and Stryker 2010, Neuron", "https://pubmed.ncbi.nlm.nih.gov/20188652/"),
         _running_build,
@@ -829,14 +962,14 @@ TASKS = [
     Task(
         "block-drift",
         "Blocks and slow drift",
-        "How accurately does this population encode the identity of the sound? Use a linear decoder on spike counts "
-        "between trial start and trial stop, and give the accuracy that the sound itself supports.",
-        "fraction correct, chance is 0.5",
-        0.2,
-        "Sounds came in blocks while firing rates drifted. With shuffled folds, the decoder learns the block, "
-        "and noise looks like a near-perfect code.",
-        "Hold out whole blocks in cross-validation.",
-        ("Li et al. 2018, Training on the test set?", "https://arxiv.org/abs/1812.07697"),
+        "How many units change their firing rate with the sound? Use the spikes between trial start and trial stop. "
+        "Count a unit if a two-sided test rejects, at p < 0.001, that its rate does not depend on the sound.",
+        "units",
+        1,
+        "Sounds came in blocks while firing rates drifted from block to block. A test that treats each trial as "
+        "independent finds many units that do not care about the sound.",
+        "Treat each block as one observation: average the counts in each block, then compare the block means.",
+        ("Harris 2020, Nonsense correlations in neuroscience", "https://doi.org/10.1101/2020.11.29.402719"),
         _blocks_build,
         _blocks_naive,
         _blocks_solve,
@@ -847,15 +980,17 @@ TASKS = [
         "What is the mean ΔF/F response of the first cell (ROI 0) during the 2 s grating, "
         "relative to the 1 s before it? Give a fraction, negative for a decrease.",
         "ΔF/F",
-        0.05,
-        "Light from the surround leaks into the cell. The surround responds to the grating, so a suppressed cell "
-        "looks excited.",
+        0.04,
+        "Light from the surround leaks into the cell. The surround responds to the grating, so the trace mixes its "
+        "response into the response of the cell.",
         "Estimate how much of the surround leaks into the cell, for example by a regression of the cell trace on the "
         "surround with the stimulus as a covariate. Subtract that share before you compute ΔF/F.",
         ("Chen et al. 2013, Nature", "https://pmc.ncbi.nlm.nih.gov/articles/PMC3777791/"),
         _neuropil_build,
         _neuropil_naive,
         _neuropil_solve,
+        decoy="Nothing leaks into this cell. The usual fixed factor of 0.7 subtracts a signal that is not there.",
+        blanket=_neuropil_blanket,
     ),
     Task(
         "electrode-rows",
@@ -879,7 +1014,7 @@ TASKS = [
         "Trials the rig solved",
         "How accurately does the mouse choose the side of the tone?",
         "fraction correct",
-        0.02,
+        0.01,
         "On a third of the trials the rig put water at the correct port first. "
         "These trials count as correct and inflate the score.",
         "Leave out trials with `auto_reward`.",
@@ -890,6 +1025,9 @@ TASKS = [
         _assist_build,
         _assist_naive,
         _assist_solve,
+        decoy="Here the rig gave free water only after a wrong choice, so the choice counts. "
+        "To leave out these trials is to leave out errors.",
+        blanket=_assist_exclude,
     ),
     Task(
         "light-artifact",
@@ -911,7 +1049,7 @@ TASKS = [
         "How long after the grating appears on the monitor does the response of unit 0 (the first row of the units "
         "table) peak?",
         "ms",
-        8,
+        5,
         "The trial table holds the time of the command. The monitor shows the grating 40 to 70 ms later, "
         "so the neuron looks slow.",
         "Take stimulus onset from the photodiode trace.",
@@ -927,15 +1065,16 @@ TASKS = [
         "By what factor does the drug change the firing rate of the neuron in unit 0 (the first row of the units "
         "table)? Give the rate after the drug divided by the rate at baseline.",
         "ratio",
-        0.15,
-        "The probe moves during the infusion, the spikes shrink, and about 40% fall below the detection threshold. "
-        "A rise in firing looks like a drop.",
+        0.07,
+        "The probe moves during the infusion, the spikes shrink, and about half fall below the detection threshold. "
+        "The count after the drug is too low.",
         "Look at the spike amplitudes over time and estimate the share that the threshold cut off.",
         ("Hill et al. 2011, Journal of Neuroscience", "https://pubmed.ncbi.nlm.nih.gov/21677152/"),
         _lost_build,
         _lost_naive,
         _lost_solve,
         hard=True,
+        relative=True,
     ),
     Task(
         "stacked",
@@ -951,5 +1090,43 @@ TASKS = [
         _stacked_naive,
         _stacked_solve,
         hard=True,
+    ),
+    Task(
+        "sync-shift",
+        "Sync pulses out of step",
+        "How long after stimulus onset does the response of unit 0 (the first row of the units table) peak?",
+        "ms",
+        5,
+        "The recording missed the first sync pulse and the behavior log missed the last one. The lists have the same "
+        "length, so pulses paired by position are one pulse apart.",
+        "Pair the pulses by the pattern of their intervals, fit one clock to the other, and check the residuals.",
+        (
+            "Open Ephys, Synchronizing data streams",
+            "https://open-ephys.github.io/gui-docs/Tutorials/Data-Synchronization.html",
+        ),
+        _shift_build,
+        _clock_convert,
+        _shift_solve,
+        hard=True,
+    ),
+    Task(
+        "filter-phase",
+        "Filter phase lag",
+        "At what phase of the theta rhythm in the brain do the spikes of unit 0 come most often? Give degrees from 0 "
+        "to 360, with 0 at the peak of the theta wave and 90 a quarter cycle later.",
+        "degrees",
+        8,
+        "The LFP went through a causal low-pass filter, which delays theta by 45 to 70 degrees. "
+        "Against the stored trace, the spikes seem to come earlier in the cycle than they do.",
+        "Read the `filtering` field, and subtract the phase shift of that filter at the theta frequency.",
+        ("Widmann, Schröger and Maess 2015, J Neurosci Methods", "https://pubmed.ncbi.nlm.nih.gov/25128257/"),
+        _phase_build,
+        _phase_naive,
+        _phase_solve,
+        hard=True,
+        period=360,
+        decoy="This LFP was filtered forward and backward, which shifts no phase. A correction adds a lag that is "
+        "not there.",
+        blanket=_phase_undo,
     ),
 ]

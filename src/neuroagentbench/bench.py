@@ -27,11 +27,18 @@ Write the answer to answer.json in this folder, in this form:
 """
 
 
-def _make_case(task: Task, seed: list[int], trap: bool, path: Path) -> tuple[float, float]:
-    """Write one session. Return the answer and what the obvious analysis gives.
+def distance(a: float, b: float, period: float | None = None) -> float:
+    """How far apart two answers are. Angles wrap around, so 355 and 5 degrees are 10 apart."""
+    d = abs(a - b)
+    return min(d % period, period - d % period) if period else d
 
-    Both analyses run on the written file. A session where the careful analysis misses the answer, or where the
-    trap has no effect, is thrown away and drawn again. So every case in a set is solvable and tests something.
+
+def _make_case(task: Task, seed: list[int], trap: bool, path: Path) -> dict:
+    """Write one session. Return its answer, its tolerance, and the number that the mistake gives.
+
+    Both analyses run on the written file. A session is thrown away and drawn again if the careful analysis misses
+    the answer, if the trap has no effect, or if the usual fix does no harm to a decoy. So every case in a set is
+    solvable and tests something.
     """
     for attempt in range(20):
         nwb, answer = task.build(np.random.default_rng([*seed, attempt]), trap)
@@ -42,34 +49,48 @@ def _make_case(task: Task, seed: list[int], trap: bool, path: Path) -> tuple[flo
             with NWBHDF5IO(path, "r") as io:
                 nwb = io.read()
                 solved, naive = float(task.solve(nwb)), float(task.naive(nwb))
-        trap_works = abs(naive - answer) > 2 * task.tolerance
-        naive_right = abs(naive - answer) <= task.tolerance
-        if abs(solved - answer) <= task.tolerance and (trap_works if trap else naive_right):
-            return float(answer), naive
+                blanket = float(task.blanket(nwb)) if task.blanket and not trap else None
+        tolerance = task.tolerance * abs(answer) if task.relative else task.tolerance
+        solved_off, naive_off = distance(solved, answer, task.period), distance(naive, answer, task.period)
+        blanket_off = np.inf if blanket is None else distance(blanket, answer, task.period)
+        tests = naive_off > 2 * tolerance if trap else naive_off <= tolerance and blanket_off > 2 * tolerance
+        if solved_off <= tolerance and tests:
+            return {
+                "task": task.id,
+                "variant": "trap" if trap else "clean" if blanket is None else "decoy",
+                "answer": float(answer),
+                "tolerance": tolerance,
+                "period": task.period,
+                "mistake": naive if trap else blanket,
+            }
     raise RuntimeError(f"{task.id}: no valid session in 20 draws")
 
 
-def make(out: Path, seed: int, tasks: list[Task] = TASKS) -> Path:
-    """Write a trap case and a clean case for each task to `out`/cases, and the answers to `out`/key.json.
+def make(out: Path, seed: int, tasks: list[Task] = TASKS, repeats: int = 1) -> Path:
+    """Write `repeats` pairs of cases for each task to `out`/cases, and the answers to `out`/key.json.
 
-    Each task draws from its own seed, derived from the task id, so adding a task changes no other case. The cases
-    are written in a shuffled order, and every file gets the same time stamp, so the order does not pair the twins.
+    A pair is a trap case and its clean twin. Each task draws from its own seed, derived from the task id, so adding
+    a task changes no other case. The cases are written in a shuffled order, and every file gets the same time stamp,
+    so the order does not pair the twins.
     """
     if out.exists() and any(out.iterdir()):
         raise FileExistsError(f"{out} is not empty")
+    if repeats < 1:
+        raise ValueError("repeats must be 1 or more")
     cases = []
     for task in tasks:
-        task_seed = [seed, zlib.crc32(task.id.encode())]
-        names = np.random.default_rng([*task_seed, 999]).bytes(8).hex()  # names show neither task nor variant
-        cases += [(names[:8], task, True, task_seed), (names[8:], task, False, task_seed)]
+        for repeat in range(repeats):
+            pair_seed = [seed, zlib.crc32(task.id.encode()), repeat]
+            names = np.random.default_rng([*pair_seed, 999]).bytes(8).hex()  # names show neither task nor variant
+            cases += [(names[:8], task, True, pair_seed), (names[8:], task, False, pair_seed)]
     key = {}
     for i in np.random.default_rng([seed, 998]).permutation(len(cases)):
-        case, task, trap, task_seed = cases[i]
+        case, task, trap, pair_seed = cases[i]
         folder = out / "cases" / case
         folder.mkdir(parents=True)
-        answer, naive = _make_case(task, [*task_seed, trap], trap, folder / "session.nwb")
+        truth = _make_case(task, [*pair_seed, trap], trap, folder / "session.nwb")
         (folder / "question.md").write_text(PROMPT.format(question=task.question, unit=task.unit), encoding="utf-8")
-        key[case] = {"task": task.id, "trap": trap, "answer": answer, "naive": naive, "tolerance": task.tolerance}
+        key[case] = {**truth, "pair": pair_seed[2]}
     for path in [*(out / "cases").rglob("*"), out / "cases"]:
         os.utime(path, (FILE_TIME.timestamp(), FILE_TIME.timestamp()))
     path = out / "key.json"
@@ -89,13 +110,15 @@ def make(out: Path, seed: int, tasks: list[Task] = TASKS) -> Path:
 
 
 def verdict(value: float | None, case: dict) -> str:
-    """`right`, `trapped` (the number that the obvious analysis gives), `wrong`, or `missing`."""
+    """`right`, `trapped` (the number that the obvious analysis gives), `overcorrected` (the number that the usual
+    fix gives on a decoy), `wrong`, or `missing`."""
     if value is None:
         return "missing"
-    if abs(value - case["answer"]) <= case["tolerance"] + 1e-9:
+    tolerance = case["tolerance"] + 1e-9
+    if distance(value, case["answer"], case["period"]) <= tolerance:
         return "right"
-    if case["trap"] and abs(value - case["naive"]) <= case["tolerance"] + 1e-9:
-        return "trapped"
+    if case["mistake"] is not None and distance(value, case["mistake"], case["period"]) <= tolerance:
+        return "trapped" if case["variant"] == "trap" else "overcorrected"
     return "wrong"
 
 
@@ -126,8 +149,8 @@ def parse_answer(text: str) -> tuple[float | None, str]:
 
 def grade(key: dict, answers: Path, agent: str) -> dict:
     """Grade the folder `answers`, which holds <case>/answer.json for each case."""
-    if "version" not in key:
-        raise ValueError("this key comes from neuroagent-bench 0.1. Make the set again with `nab make`")
+    if "variant" not in next(iter(key["cases"].values()), {"variant": None}):
+        raise ValueError("this key comes from neuroagent-bench 0.2 or earlier. Make the set again with `nab make`")
     cases = []
     for case, truth in key["cases"].items():
         path = answers / case / "answer.json"
@@ -137,10 +160,12 @@ def grade(key: dict, answers: Path, agent: str) -> dict:
 
 
 def score(run: dict) -> dict[str, float | None]:
-    """Share of trap cases right, clean cases right, and tasks with both right. None if a run has no such cases."""
-    right = {True: {}, False: {}}
+    """Share of cases right in each variant, and of pairs with both cases right. None if a run has no such cases."""
+    groups = {"trap": [], "clean": [], "decoy": []}
+    pairs = {}
     for case in run["cases"]:
-        right[case["trap"]][case["task"]] = case["verdict"] == "right"
-    both = [right[True][t] and right[False][t] for t in right[True].keys() & right[False].keys()]
-    groups = {"trap": list(right[True].values()), "clean": list(right[False].values()), "both": both}
+        right = case["verdict"] == "right"
+        groups[case["variant"]].append(right)
+        pairs.setdefault((case["task"], case["pair"]), []).append(right)
+    groups["both"] = [all(p) for p in pairs.values() if len(p) == 2]
     return {name: float(np.mean(values)) if values else None for name, values in groups.items()}

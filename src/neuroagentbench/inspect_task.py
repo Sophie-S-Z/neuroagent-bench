@@ -37,18 +37,18 @@ def answer_file():
 
 
 @task
-def neuroagentbench(seed: int, sandbox_type: str = "docker") -> Task:
+def neuroagentbench(seed: int, repeats: int = 1, sandbox_type: str = "docker") -> Task:
     """All cases for one seed. Use your own seed, and keep it private, to rule out leaked answers."""
     out = Path(mkdtemp(prefix="neuroagentbench-"))
     atexit.register(shutil.rmtree, out, ignore_errors=True)  # the samples read their files from here until the end
-    key = json.loads(make(out, seed).read_text(encoding="utf-8"))
+    key = json.loads(make(out, seed, repeats=repeats).read_text(encoding="utf-8"))
     samples = [
         Sample(
             id=name,
             input=(out / "cases" / name / "question.md").read_text(encoding="utf-8"),
             target=str(case["answer"]),
             files={"session.nwb": str(out / "cases" / name / "session.nwb")},
-            metadata={"case": case, "variant": "trap" if case["trap"] else "clean", "task": case["task"]},
+            metadata={"case": case, "variant": case["variant"], "task": case["task"]},
         )
         for name, case in key["cases"].items()
     ]

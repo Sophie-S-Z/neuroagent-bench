@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "neuroagent-bench"
-version = "0.2.0"
+version = "0.3.0"
 description = "Test whether an AI agent notices the mistakes that ruin neurophysiology analyses."
 readme = "README.md"
 license = "PolyForm-Noncommercial-1.0.0"
@@ -16,7 +16,7 @@ classifiers = [
   "Topic :: Scientific/Engineering",
   "Programming Language :: Python :: 3",
 ]
-dependencies = ["pynwb>=2.8", "numpy>=1.26"]
+dependencies = ["pynwb>=2.8", "numpy>=1.26", "scipy>=1.11"]
 
 [project.optional-dependencies]
 inspect = ["inspect-ai>=0.3.100", "agent-client-protocol<1; python_version < '3.11'"]

@@ -7,6 +7,7 @@ Task.title
 Task.remedy
 Task.source
 Task.hard
+Task.decoy
 
 # PyNWB writes the attribute that _session sets
 _ = object()
