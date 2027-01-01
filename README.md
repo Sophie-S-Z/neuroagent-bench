@@ -88,6 +88,24 @@ The seed is required. Inspect reports the accuracy for trap cases, clean twins a
 
 The analysis that applies every fix misses one trap too: it subtracts the usual neuropil factor of 0.7, and that cell leaked more.
 
+## Trial results (version 0.3)
+
+| Agent | Traps avoided (95% CI) | Clean twins right | Decoys right |
+| --- | --- | --- | --- |
+| Claude Haiku 5.5 | 5 of 15 (15 to 58%) | 11 of 11 | 4 of 4 |
+| Claude Sonnet 5.6 | 14 of 15 (70 to 99%) | 11 of 11 | 3 of 4 |
+| Claude Opus 5.6 | 12 of 15 (55 to 93%) | 11 of 11 | 3 of 4 |
+
+Haiku fell for 10 of the 15 traps. It got every decoy right, because it applied no fixes at all. Sonnet and Opus both subtracted the usual neuropil factor on the decoy cell, where nothing leaked. Opus also missed the causal filter delay, misread the electrode rows, and gave a spike-loss correction of 1.85 where 1.71 is right (the tolerance is 7%). Sonnet found two of the three problems in the last hard task.
+
+Read these numbers with care:
+
+- The trial used one private seed and one pair per task, so the 95% intervals of Sonnet and Opus overlap. These runs show that the test separates agents, but they do not rank Sonnet and Opus.
+- Each model ran in 6 Claude Code sessions of 5 cases, with the 5 cases from 5 different tasks. The sessions had no sandbox. Several sessions listed other folders after they wrote their answers, and one Sonnet session read the metadata of other files before it answered.
+- The 18 sessions used about 1.4 million tokens in total.
+
+The answers, the notes and the report are in [docs/trial](docs/trial/report.html).
+
 ## Pilot results (version 0.2)
 
 | Agent | Traps avoided (95% CI) | Clean files right |
@@ -96,11 +114,11 @@ The analysis that applies every fix misses one trap too: it subtracts the usual 
 | Claude Sonnet 5.6 | 12 of 13 (67 to 99%) | 13 of 13 |
 | Claude Opus 5.6 | 13 of 13 (77 to 100%) | 13 of 13 |
 
-These runs used the 13 tasks of version 0.2, before this redesign. Their answers varied so little that a constant guess passed about two thirds of the cases, and they had no decoys. Each model answered each file once, in Claude Code subagents without a sandbox, several files to a session. So these numbers do not rank the models, and they do not apply to version 0.3. The answers and the old report are in [docs/pilot](docs/pilot/results.json). A new pilot on version 0.3 needs at least 5 pairs per task and one case per session.
+These runs used the 13 tasks of version 0.2, before this redesign. Their answers varied so little that a constant guess passed about two thirds of the cases, and they had no decoys. Each model answered each file once, in Claude Code subagents without a sandbox, several files to a session. So these numbers do not rank the models, and they do not apply to version 0.3. The answers and the old report are in [docs/pilot](docs/pilot/results.json).
 
 ## Limits
 
-- Opus solved every task in the version 0.2 pilot. The two new hard tasks and the decoys make the test harder, but nobody has measured how far the strongest agents can go on version 0.3.
+- The version 0.3 trial has one pair per task. To rank strong agents, use 5 or more pairs and one case per session, in a sandbox.
 - Four of the fifteen tasks have a decoy. The others have a plain clean twin, where the usual fix does no harm.
 - Simulated sessions are cleaner than real ones. A good score here does not prove that an agent can handle your data.
 - Agents get a precise question. In a real project, the choice of the question is part of the work.
