@@ -8,6 +8,8 @@ from .tasks import TASKS
 
 
 def render(runs: list[dict], note: str = "") -> str:
+    if not runs:
+        raise ValueError("no results to report")
     static = files(__package__) / "static"
     used = {case["task"] for run in runs for case in run["cases"]}
     fields = ("id", "title", "question", "unit", "tolerance", "trap", "remedy", "source", "hard")

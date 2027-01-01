@@ -46,7 +46,8 @@ def _make(args) -> None:
 def _grade(args) -> None:
     run = grade(json.loads(args.key.read_text(encoding="utf-8")), args.answers, args.agent)
     runs = json.loads(args.out.read_text(encoding="utf-8")) if args.out.exists() else []
-    if any(r.get("set") != run["set"] for r in runs):
+    cases = {c["case"] for c in run["cases"]}
+    if any(r.get("set") != run["set"] or {c["case"] for c in r["cases"]} != cases for r in runs):
         raise ValueError(f"{args.out} holds results for another set of cases")
     runs = [r for r in runs if r["agent"] != args.agent] + [run]
     args.out.write_text(json.dumps(runs, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")

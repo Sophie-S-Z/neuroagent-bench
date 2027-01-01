@@ -190,6 +190,28 @@ def test_make_grade_report(bench, tmp_path, capsys):
     assert "Make the set again" in capsys.readouterr().err
 
 
+def test_grade_refuses_results_of_another_task_subset(tmp_path, capsys):
+    """Two sets with the same seed but different tasks cannot share one results file."""
+    results = tmp_path / "results.json"
+    for task in ("free-rewards", "electrode-rows"):
+        main(["make", str(tmp_path / task), "--seed", "1", "--task", task])
+    main(["grade", str(tmp_path / "free-rewards" / "key.json"), str(tmp_path), "--agent", "A", "-o", str(results)])
+    with pytest.raises(SystemExit):
+        main(
+            ["grade", str(tmp_path / "electrode-rows" / "key.json"), str(tmp_path), "--agent", "B", "-o", str(results)]
+        )
+    assert "another set" in capsys.readouterr().err
+    assert [r["agent"] for r in json.loads(results.read_text(encoding="utf-8"))] == ["A"]
+
+
+def test_report_needs_results(tmp_path, capsys):
+    (tmp_path / "results.json").write_text("[]")
+    with pytest.raises(SystemExit):
+        main(["report", str(tmp_path / "results.json"), "-o", str(tmp_path / "report.html")])
+    assert "no results" in capsys.readouterr().err
+    assert not (tmp_path / "report.html").exists()
+
+
 def _one_task(out, seed):
     return make(out, seed, [TASK["free-rewards"]])
 
