@@ -108,7 +108,7 @@ def number(raw) -> float | None:
         raw, scale = raw.strip()[:-1], 0.01
     try:
         value = float(raw) * scale
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, OverflowError):
         return None
     return value if np.isfinite(value) else None
 

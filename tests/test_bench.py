@@ -128,7 +128,10 @@ def test_files_are_valid_nwb(bench):
 
 @pytest.mark.parametrize(
     "text",
-    ["", "[]", "3", '{"value": null}', '{"value": "x"}', '{"value": NaN}', '{"note": "x"}', '{"value": true}'],
+    [
+        *("", "[]", "3", '{"value": null}', '{"value": "x"}', '{"value": NaN}', '{"note": "x"}', '{"value": true}'),
+        '{"value": 1' + "0" * 400 + "}",
+    ],
 )
 def test_bad_answer_counts_as_missing(text):
     assert parse_answer(text)[0] is None
