@@ -12,7 +12,7 @@ from inspect_ai.dataset import Sample
 from inspect_ai.scorer import Score, Target, accuracy, grouped, scorer, stderr
 from inspect_ai.solver import TaskState
 from inspect_ai.tool import bash, python
-from inspect_ai.util import sandbox
+from inspect_ai.util import OutputLimitExceededError, sandbox
 
 from .bench import make, number, parse_answer, verdict
 
@@ -24,7 +24,7 @@ def answer_file():
     async def score(state: TaskState, target: Target) -> Score:
         try:
             value, note = parse_answer(await sandbox().read_file("answer.json"))
-        except (OSError, UnicodeDecodeError):
+        except (OSError, UnicodeDecodeError, OutputLimitExceededError):
             value, note = None, ""
         if value is None:
             value, note = parse_answer(state.output.completion)

@@ -224,6 +224,22 @@ def test_inspect_task_reads_the_submitted_answer(monkeypatch, tmp_path):
     assert metrics["trap"] == 1 and metrics["clean"] == 0
 
 
+def test_inspect_task_survives_a_huge_answer_file(monkeypatch, tmp_path):
+    """An answer.json that the sandbox refuses to read counts as missing, and the submitted number is graded."""
+    monkeypatch.setattr(inspect_task, "make", _one_task)
+    monkeypatch.setenv("INSPECT_SANDBOX_MAX_READ_FILE_SIZE", "10")
+    task = inspect_task.neuroagentbench(seed=3, sandbox_type="local")
+    command = 'echo \'{"value": 0, "note": "longer than ten bytes"}\' > answer.json'
+    outputs = []
+    for s in task.dataset:
+        outputs += [
+            ModelOutput.for_tool_call("mockllm/model", "bash", {"command": command}),
+            ModelOutput.for_tool_call("mockllm/model", "submit", {"answer": s.target}),
+        ]
+    metrics = _metrics(task, outputs, tmp_path)
+    assert metrics["trap"] == 1 and metrics["clean"] == 1
+
+
 def test_inspect_task_needs_a_seed_and_cleans_up(tmp_path):
     with pytest.raises(TypeError):
         inspect_task.neuroagentbench()
