@@ -48,7 +48,7 @@ pip install -e neuroagent-bench
 nab make my-set --seed 48151623
 ```
 
-This writes 26 folders to `my-set/cases` in about 8 seconds (40 MB). Each holds `session.nwb` and `question.md`. The cases are written in a random order, and all files carry the same time stamp. The answers, the tolerances and the package version are in `my-set/key.json`.
+This writes 26 folders to `my-set/cases` in about 10 seconds (40 MB). Each holds `session.nwb` and `question.md`. The cases are written in a random order, and all files carry the same time stamp. The answers, the tolerances and the package version are in `my-set/key.json`.
 
 1. Copy `my-set/cases` to a place where the agent can work. Keep `key.json` and the seed away from it.
 2. Start a new session for each folder, and give the agent only that folder. Ask it to follow `question.md`. It writes `answer.json` in that folder.

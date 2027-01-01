@@ -67,7 +67,7 @@ def test_new_task_leaves_other_keys_unchanged(tmp_path):
 def test_write_order_and_times_leak_nothing(bench):
     """Files carry no wall clock time, so their order does not show which files are twins."""
     out, cases = bench
-    paths = [p for p in (out / "cases").rglob("*")] + [out / "cases"]
+    paths = [*(out / "cases").rglob("*"), out / "cases"]
     assert len({p.stat().st_mtime for p in paths}) == 1
     dates = set()
     for name in cases:
