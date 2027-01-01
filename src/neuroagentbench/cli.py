@@ -17,6 +17,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("out", type=Path, help="new folder for the set")
     p.add_argument("--seed", type=int, required=True, help="keep it private to keep the answers private")
     p.add_argument("--task", action="append", choices=[t.id for t in TASKS], help="only this task (repeatable)")
+    p.add_argument("--repeats", type=int, default=1, help="pairs of cases per task, 5 or more to compare agents")
 
     p = commands.add_parser("grade", help="grade the answers of one agent")
     p.add_argument("key", type=Path, help="key.json from `nab make`")
@@ -38,8 +39,8 @@ def main(argv: list[str] | None = None) -> None:
 
 def _make(args) -> None:
     tasks = [t for t in TASKS if not args.task or t.id in args.task]
-    key = make(args.out, args.seed, tasks)
-    print(f"Wrote {2 * len(tasks)} cases to {args.out / 'cases'}")
+    key = make(args.out, args.seed, tasks, args.repeats)
+    print(f"Wrote {2 * len(tasks) * args.repeats} cases to {args.out / 'cases'}")
     print(f"Wrote the answers to {key}. Do not give this file to the agent.")
 
 
@@ -53,10 +54,10 @@ def _grade(args) -> None:
     args.out.write_text(json.dumps(runs, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     for case in run["cases"]:
         if case["verdict"] != "right":
-            variant = "trap" if case["trap"] else "clean"
-            print(f"{case['verdict']:8} {case['task']:17} {variant:6} {case['value']} (answer {case['answer']:.4g})")
+            task, variant = case["task"], case["variant"]
+            print(f"{case['verdict']:13} {task:17} {variant:6} {case['value']} (answer {case['answer']:.4g})")
     s = {name: "none" if v is None else f"{v:.0%}" for name, v in score(run).items()}
-    print(f"{args.agent}: trap cases {s['trap']}, clean cases {s['clean']}, both {s['both']}")
+    print(f"{args.agent}: trap cases {s['trap']}, clean {s['clean']}, decoys {s['decoy']}, both in a pair {s['both']}")
 
 
 def _report(args) -> None:

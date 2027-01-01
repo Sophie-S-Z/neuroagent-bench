@@ -12,7 +12,7 @@ def render(runs: list[dict], note: str = "") -> str:
         raise ValueError("no results to report")
     static = files(__package__) / "static"
     used = {case["task"] for run in runs for case in run["cases"]}
-    fields = ("id", "title", "question", "unit", "tolerance", "trap", "remedy", "source", "hard")
+    fields = ("id", "title", "question", "unit", "trap", "remedy", "decoy", "source", "hard")
     data = {
         "tasks": [{f: getattr(t, f) for f in fields} for t in TASKS if t.id in used],
         "runs": runs,

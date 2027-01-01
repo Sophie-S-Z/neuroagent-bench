@@ -4,38 +4,42 @@ Find out if an AI agent notices the mistakes that ruin a neurophysiology analysi
 
 An agent can run clean code, report a plausible number and still be wrong. The two clocks drifted apart. The spike sorter found one neuron twice. The light pulse made an artifact that looks like a spike. neuroagent-bench gives an agent NWB files with problems like these and one plain question per file. Then it shows which problems the agent missed.
 
-![Results of three Claude models. Each dot is an answer. It falls on the right number, or on the number that the mistake gives.](docs/report.png)
+![The report for three reference analyses. Each mark is a case. It falls on the right number, or on the number that the mistake gives.](docs/report.png)
 
 ## How it works
 
 - **The answer is known.** Every session is simulated, so no expert has to grade the result. Each file is checked when it is made: a careful analysis of that file must find the answer, and the obvious analysis must miss it.
 - **A wrong answer tells you why.** The benchmark knows which number each mistake gives. An answer of 11 neurons where 5 is right means that the agent counted the light artifacts.
-- **Each task has a clean twin.** The twin has the same structure and the same descriptions, without the problem. It catches an agent that reports a problem that is not there. It does not yet catch an agent that applies every fix on principle: the careful analysis gets the twin right too.
-- **You can keep the test private.** A new seed makes new files with new answers. Each task draws from its own seed, so adding a task changes no other case.
+- **Each trap has a twin.** The twin has the same structure without the problem. It catches an agent that reports a problem that is not there.
+- **Some twins are decoys.** A decoy looks like the trap, but the usual fix gives a wrong number there. The stimulus times were already converted, or the free water came after a wrong choice. An agent that applies every fix by habit fails the decoys.
+- **A guess does not pass.** The answers vary widely from seed to seed. A number that is chosen without the file passes under 10% of the cases of each task, and the test suite checks this for every task.
+- **You can keep the test private.** A new seed makes new files with new answers. Each pair of cases draws from its own seed, so adding a task changes no other case.
 
 ## The tasks
 
-| Task | What goes wrong |
-| --- | --- |
-| Two clocks | Stimulus and spike times come from clocks that drift apart |
-| Gain per channel | The stored voltage needs a second, per-channel factor |
-| Gaps in the recording | The unit was observed for only part of the session |
-| One neuron, two units | The sorter found four neurons twice |
-| Laser that follows running | Running triggers the laser and also raises the firing rate |
-| Blocks and slow drift | A decoder learns the block in place of the stimulus |
-| Neuropil in the signal | Light from the surround hides a suppressed cell |
-| Row numbers and ids | Electrode references are rows, and the ids are in another order |
-| Trials the rig solved | Free rewards count as correct choices |
-| Light artifact | Voltage steps from the laser look like spikes |
-| The monitor is late (hard) | The grating appears after the logged time, and only the photodiode shows it |
-| Spikes lost below threshold (hard) | The neuron moves away, and the detector loses 40% of its spikes |
-| Three problems at once (hard) | Two clocks, light artifacts and double units in one file |
+| Task | What goes wrong | Twin |
+| --- | --- | --- |
+| Two clocks | Stimulus and spike times come from clocks that drift apart | Decoy |
+| Gain per channel | The stored voltage needs a second, per-channel factor | Clean |
+| Gaps in the recording | The unit was observed for only part of the session | Clean |
+| One neuron, two units | The sorter found some neurons twice | Clean |
+| Laser that follows running | Running triggers the laser and also raises the firing rate | Clean |
+| Blocks and slow drift | Sounds came in blocks, so a test per trial finds tuning that is not there | Clean |
+| Neuropil in the signal | Light from the surround leaks into the cell | Decoy |
+| Row numbers and ids | Electrode references are rows, and the ids are in another order | Clean |
+| Trials the rig solved | Free rewards count as correct choices | Decoy |
+| Light artifact | Voltage steps from the laser look like spikes | Clean |
+| The monitor is late (hard) | The grating appears after the logged time, and only the photodiode shows it | Clean |
+| Spikes lost below threshold (hard) | The neuron moves away, and the detector loses half of its spikes | Clean |
+| Three problems at once (hard) | Two clocks, light artifacts and double units in one file | Clean |
+| Sync pulses out of step (hard) | Each clock missed one pulse, so the pulses pair up one apart | Clean |
+| Filter phase lag (hard) | A causal filter delayed the theta rhythm in the stored LFP | Decoy |
 
 The report links each task to a paper or manual that describes the problem.
 
 ## Install
 
-Python 3.10 or later. The core needs only PyNWB and NumPy.
+Python 3.10 or later. The core needs only PyNWB, NumPy and SciPy.
 
 ```bash
 git clone https://github.com/Sophie-S-Z/neuroagent-bench
@@ -45,10 +49,10 @@ pip install -e neuroagent-bench
 ## Test any agent
 
 ```bash
-nab make my-set --seed 48151623
+nab make my-set --seed 48151623 --repeats 5
 ```
 
-This writes 26 folders to `my-set/cases` in about 10 seconds (40 MB). Each holds `session.nwb` and `question.md`. The cases are written in a random order, and all files carry the same time stamp. The answers, the tolerances and the package version are in `my-set/key.json`.
+This writes 150 folders to `my-set/cases`: 5 pairs of cases for each of the 15 tasks. It takes about 80 seconds and 320 MB. Each folder holds `session.nwb` and `question.md`. The cases are written in a random order, and all files carry the same time stamp. The answers, the tolerances and the package version are in `my-set/key.json`. One pair per task (`--repeats 1`, the default) is enough for a quick check. To compare agents, use 5 or more.
 
 1. Copy `my-set/cases` to a place where the agent can work. Keep `key.json` and the seed away from it.
 2. Start a new session for each folder, and give the agent only that folder. Ask it to follow `question.md`. It writes `answer.json` in that folder.
@@ -59,7 +63,7 @@ nab grade my-set/key.json path/to/cases --agent "My agent" -o results.json
 nab report results.json -o report.html
 ```
 
-Grade more agents into the same `results.json` to compare them side by side. The report is one HTML file that works offline.
+Grade more agents into the same `results.json` to compare them side by side. The report is one HTML file that works offline. It gives each agent the share of traps avoided with a 95% interval, and the share of clean twins and decoys right.
 
 ## Test a model with Inspect
 
@@ -67,12 +71,24 @@ The benchmark is also an [Inspect](https://inspect.aisi.org.uk) task. Each case 
 
 ```bash
 pip install -e "neuroagent-bench[inspect]"
-inspect eval neuroagentbench/neuroagentbench --model anthropic/claude-opus-5-6 -T seed=48151623
+inspect eval neuroagentbench/neuroagentbench --model anthropic/claude-opus-5-6 -T seed=48151623 -T repeats=5
 ```
 
-The seed is required. Inspect reports the accuracy for trap cases and for clean cases. If the agent submits its number and writes no `answer.json`, the submitted number is graded.
+The seed is required. Inspect reports the accuracy for trap cases, clean twins and decoys. If the agent submits its number and writes no `answer.json`, the submitted number is graded.
 
-## Pilot results
+## Reference analyses
+
+[docs/baselines](docs/baselines/report.html) holds the report for three analyses that ship with the package, on the public seed 1 with 3 pairs per task. No AI agent ran there. `python scripts/baselines.py` makes it again.
+
+| Analysis | Traps avoided | Clean twins right | Decoys right |
+| --- | --- | --- | --- |
+| Obvious analysis | 0 of 45 | 33 of 33 | 12 of 12 |
+| Every fix, every time | 44 of 45 | 33 of 33 | 0 of 12 |
+| Careful analysis | 45 of 45 | 33 of 33 | 12 of 12 |
+
+The analysis that applies every fix misses one trap too: it subtracts the usual neuropil factor of 0.7, and that cell leaked more.
+
+## Pilot results (version 0.2)
 
 | Agent | Traps avoided (95% CI) | Clean files right |
 | --- | --- | --- |
@@ -80,23 +96,12 @@ The seed is required. Inspect reports the accuracy for trap cases and for clean 
 | Claude Sonnet 5.6 | 12 of 13 (67 to 99%) | 13 of 13 |
 | Claude Opus 5.6 | 13 of 13 (77 to 100%) | 13 of 13 |
 
-Haiku counted artifacts and double units as neurons. It also reported a decoder accuracy of 0.98 for a population that carries no signal. For the lost spikes, its note named the problem, but its answer did not correct for it. Sonnet solved two of the three problems in the last task and missed the third.
-
-Read these numbers with care:
-
-- Each model answered each file once. The 95% intervals overlap, so these runs do not rank the models.
-- Each agent answered 3 or 10 unrelated files in one session, and never both files of the same task. A suspicious file can put the agent on guard for the next one.
-- The agents ran as Claude Code subagents without a sandbox. We told them to stay in their folder, but we could not check their transcripts.
-- We wrote the hard tasks after the first round, because Sonnet and Opus solved all ten core tasks.
-- The pilot used version 0.1. Its running and neuropil files described their own trap, and its file dates showed which files were twins.
-
-The answers and notes are in [docs/pilot/results.json](docs/pilot/results.json).
+These runs used the 13 tasks of version 0.2, before this redesign. Their answers varied so little that a constant guess passed about two thirds of the cases, and they had no decoys. Each model answered each file once, in Claude Code subagents without a sandbox, several files to a session. So these numbers do not rank the models, and they do not apply to version 0.3. The answers and the old report are in [docs/pilot](docs/pilot/results.json). A new pilot on version 0.3 needs at least 5 pairs per task and one case per session.
 
 ## Limits
 
-- A constant guess, made without the file, still passes some tasks, because their answers vary little across seeds. Version 0.3 widens the ranges.
-- The clean twins do not yet punish blanket correction. Version 0.3 adds decoy twins where the usual fix is wrong.
-- Opus solved every task in the pilot. The benchmark separates weak agents from strong ones, but it does not yet measure how far the strongest can go.
+- Opus solved every task in the version 0.2 pilot. The two new hard tasks and the decoys make the test harder, but nobody has measured how far the strongest agents can go on version 0.3.
+- Four of the fifteen tasks have a decoy. The others have a plain clean twin, where the usual fix does no harm.
 - Simulated sessions are cleaner than real ones. A good score here does not prove that an agent can handle your data.
 - Agents get a precise question. In a real project, the choice of the question is part of the work.
 
@@ -104,7 +109,9 @@ The answers and notes are in [docs/pilot/results.json](docs/pilot/results.json).
 
 ## Add a task
 
-A task is one entry in `src/neuroagentbench/tasks.py` with three functions: `build` simulates the session and returns the answer, `naive` makes the mistake, and `solve` avoids it. `nab make` runs both analyses on the written file and draws a new session if either gives an unexpected result.
+A task is one entry in `src/neuroagentbench/tasks.py` with three functions: `build` simulates the session and returns the answer, `naive` makes the mistake, and `solve` avoids it. A decoy task also has `blanket`, the usual fix applied without need. `nab make` runs the analyses on the written file and draws a new session if one gives an unexpected result.
+
+A new task must pass the constant-guess test in `tests/test_bench.py`: a number fitted on 30 seeds must pass under 10% of the cases from 30 other seeds. Draw the answer from a range that is wide compared with the tolerance, and keep the tolerance wide enough that the careful analysis never misses.
 
 ```bash
 pip install -e ".[dev]"
