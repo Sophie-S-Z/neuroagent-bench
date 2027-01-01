@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeuroAgentBench results</title>
+<meta name="description" content="Results of NeuroAgentBench: which mistakes in neurophysiology analysis each AI agent noticed, task by task.">
+<style>
+@font-face{font-family:"Instrument Sans";src:url(data:font/woff2;base64,__FONT__) format("woff2");font-weight:400 700}
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff,#15171c);--ink:light-dark(#16181d,#eceef2);--soft:light-dark(#5b616c,#a3a9b5);--line:light-dark(#e3e6eb,#2c3039);
+  --right:light-dark(#1f6fcb,#5aa2f2);--right-lane:light-dark(#dfecfb,#1b3049);
+  --trap:light-dark(#d1500f,#f28349);--trap-lane:light-dark(#fde5d8,#452718)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1120px;margin:auto;padding:48px 24px 72px}
+h1{font-size:clamp(30px,4.6vw,46px);line-height:1.08;letter-spacing:-.022em;font-weight:600;margin:0 0 16px;max-width:25ch;text-wrap:balance}
+.lead{max-width:66ch;margin:0 0 12px;color:var(--soft)}
+#note:empty,#spread:empty{display:none}
+#chart{margin-top:40px}
+h2{font-size:22px;line-height:1.25;letter-spacing:-.01em;font-weight:600;margin:56px 0 12px}
+p{max-width:68ch;margin:0 0 12px}
+a{color:inherit;text-underline-offset:3px;text-decoration-color:var(--soft)}
+a:hover{text-decoration-color:currentColor}
+:focus-visible{outline:2px solid var(--right);outline-offset:2px;border-radius:3px}
+
+.row{display:grid;grid-template-columns:minmax(200px,1.15fr) repeat(var(--n),minmax(0,1fr));column-gap:28px}
+.agents{align-items:end;padding-bottom:10px}
+.agent b{display:block;font-size:17px;line-height:1.25;font-weight:600}
+.agent span{display:block;color:var(--soft);font-size:14px}
+.ends{display:grid;grid-template-columns:33.3% 33.3%;justify-content:space-between;padding-inline:6.67%;font-size:13px;margin-top:10px;text-align:center}
+.agent .ends span{color:var(--ink);font-size:13px}
+.group{font-weight:600;padding:22px 0 8px;border-bottom:1px solid var(--line)}
+.group small{font-weight:400;font-size:14px;color:var(--soft);margin-left:8px}
+details{border-bottom:1px solid var(--line)}
+summary{list-style:none;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+.name{display:flex;align-items:center;gap:10px;padding:13px 0;line-height:1.3;font-weight:500}
+.name svg{flex:none;transition:transform .15s;color:var(--soft)}
+[open]>summary .name svg{transform:rotate(90deg)}
+summary:hover .name{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--soft)}
+.lanes{position:relative;background:
+  linear-gradient(var(--right-lane),var(--right-lane)) 10% 0/calc(100%/3) 100% no-repeat,
+  linear-gradient(var(--trap-lane),var(--trap-lane)) 90% 0/calc(100%/3) 100% no-repeat}
+.dot{position:absolute;top:50%;width:14px;height:14px;margin:-7px;border-radius:50%;background:var(--right)}
+.trapped .dot{background:var(--trap);border-radius:2px;transform:rotate(45deg)}
+.wrong .dot{background:var(--bg);border:3px solid var(--ink)}
+.missing{display:grid;place-items:center;font-size:13px;color:var(--soft)}
+.tip{position:absolute;bottom:calc(50% + 14px);translate:-50% 0;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.35;padding:5px 9px;border-radius:5px;white-space:nowrap;pointer-events:none;opacity:0;z-index:2}
+.lanes:hover .tip,summary:focus-visible .tip{opacity:1}
+
+.body{padding:20px 0 30px 18px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:28px 48px}
+.body h3{font-size:14px;line-height:1.4;font-weight:600;margin:0 0 2px}
+.body p{font-size:15px;margin-bottom:14px}
+.answer{border-top:1px solid var(--line);padding:10px 0 12px}
+.answer:first-child{border:0;padding-top:0}
+.answer p{margin:3px 0 0;color:var(--soft)}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 16px;font-weight:600;font-size:15px}
+.mark{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--right);margin-right:7px}
+.mark.trapped{background:var(--trap);border-radius:1px;transform:rotate(45deg) scale(.9)}
+.mark.wrong,.mark.missing{background:none;border:2px solid var(--ink)}
+.key{display:flex;flex-wrap:wrap;gap:6px 24px;font-size:14px;color:var(--soft);margin-top:18px}
+
+@media(max-width:760px){
+  main{padding:32px 16px 56px}
+  .row{grid-template-columns:repeat(var(--n),minmax(0,1fr));column-gap:12px}
+  .agents>:first-child{display:none}
+  .name{grid-column:1/-1;padding:12px 0 6px}
+  .lanes{height:34px;margin-bottom:12px}
+  .agent b{font-size:15px}
+  .agent span{font-size:13px}
+  .tip{display:none}
+  .body{grid-template-columns:minmax(0,1fr);padding-left:0}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title"></h1>
+  <p class="lead" id="spread"></p>
+  <p class="lead">Each trap file invites a mistake that is easy to make and that changes the result. The chart shows where each agent's answer fell: on the right number, or on the number that the mistake gives. Open a task to see the problem and what each agent wrote.</p>
+  <p class="lead" id="note"></p>
+  <section id="chart" aria-label="Answers by task and agent"></section>
+  <div class="key"><span><i class="mark"></i>Right</span><span><i class="mark trapped"></i>Fell for the trap</span><span><i class="mark wrong"></i>Wrong in another way</span></div>
+  <h2>How the test works</h2>
+  <p>Every session is simulated, so the right answer is known. The agent gets the NWB file and one question. The question does not name the problem, and the trap file describes itself in the same words as its clean twin. The data hold what a careful analyst needs to find the problem.</p>
+  <p>The clean twin has the same structure without the problem. It checks that an agent does not report a problem that is not there. It does not yet catch an agent that applies every fix on principle, because the careful analysis gets the clean file right too.</p>
+</main>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+{
+const {tasks, runs, note} = JSON.parse(document.getElementById('data').textContent);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const code = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
+const num = v => v === null ? 'no answer' : String(+v.toPrecision(3)).replace('-', '\u2212');
+const find = (run, task, trap) => run.cases.find(c => c.task === task && c.trap === trap);
+const right = (run, trap) => run.cases.filter(c => c.trap === trap && c.verdict === 'right').length;
+// Wilson 95% interval for k of n, in whole percent
+const wilson = (k, n) => {
+  const z2 = 1.96 ** 2, p = k / n, mid = p + z2 / (2 * n), half = Math.sqrt(z2 * (p * (1 - p) / n + z2 / (4 * n * n)));
+  return [mid - half, mid + half].map(x => Math.round(100 * x / (1 + z2 / n)));
+};
+const words = {right: 'Right', trapped: 'Fell for the trap', wrong: 'Wrong in another way', missing: 'No answer'};
+
+// The right lane is 1/15 to 6/15 of the width and the trap lane is 9/15 to 14/15, each as wide as the tolerance.
+function place(c, tolerance) {
+  const toTrap = Math.sign(c.naive - c.answer), gap = Math.abs(c.naive - c.answer);
+  const d = (c.value - c.answer) * toTrap, half = 1 / 6, a = 7 / 30, b = 23 / 30;
+  let x;
+  if (d <= tolerance) x = a + (tolerance ? d / tolerance : d) * half * .8;
+  else if (d >= gap - tolerance) x = b + (tolerance ? (d - gap) / tolerance : d - gap) * half * .8;
+  else x = a + half + (d - tolerance) / (gap - 2 * tolerance) * (b - a - 2 * half);
+  return 100 * Math.min(.97, Math.max(.03, x));
+}
+
+const lanes = (run, t) => {
+  const c = find(run, t.id, true);
+  if (c.value === null) return `<div class="lanes missing">No answer</div>`;
+  const x = place(c, t.tolerance), label = `${words[c.verdict]}: ${num(c.value)}, answer ${num(c.answer)}`;
+  return `<div class="lanes ${c.verdict}" role="img" aria-label="${esc(run.agent)}. ${label}"><i class="dot" style="left:${x}%"></i><span class="tip" style="left:${Math.min(75, Math.max(25, x))}%">${label}</span></div>`;
+};
+
+const answer = (run, t) => {
+  const c = find(run, t.id, true), clean = find(run, t.id, false);
+  return `<div class="answer"><div class="head"><span><i class="mark ${c.verdict}"></i>${esc(run.agent)}</span><span>${num(c.value)}</span></div>
+    ${c.note ? `<p>${esc(c.note)}</p>` : ''}<p>Clean file: ${words[clean.verdict].toLowerCase()}, ${num(clean.value)} (answer ${num(clean.answer)}).</p></div>`;
+};
+
+const row = t => {
+  const c = find(runs[0], t.id, true);
+  return `<details><summary class="row"><span class="name"><svg width="8" height="12" viewBox="0 0 8 12" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m1.5 1.5 4.5 4.5-4.5 4.5"/></svg>${esc(t.title)}</span>${runs.map(r => lanes(r, t)).join('')}</summary>
+  <div class="body"><div>
+    <h3>Question</h3><p>${esc(t.question)}</p>
+    <h3>Trap</h3><p>${code(t.trap)}</p>
+    <h3>What works</h3><p>${code(t.remedy)}</p>
+    <p>The answer is ${num(c.answer)}. The obvious analysis gives ${num(c.naive)}. Unit: ${esc(t.unit)}.</p>
+    <p>Background: <a href="${esc(t.source[1])}">${esc(t.source[0])}</a></p>
+  </div><div>${runs.map(r => answer(r, t)).join('')}</div></div></details>`;
+};
+
+const group = (name, about, list) => list.length ? `<div class="group">${name}<small>${about}</small></div>${list.map(row).join('')}` : '';
+const chart = document.getElementById('chart');
+chart.style.setProperty('--n', runs.length);
+chart.innerHTML = `<div class="row agents"><span></span>${runs.map(r => `<div class="agent"><b>${esc(r.agent)}</b><span>${right(r, true)} of ${tasks.length} traps avoided</span><span>95% CI ${wilson(right(r, true), tasks.length).join(' to ')}%</span><span>${right(r, false)} of ${tasks.length} clean files right</span><div class="ends"><span>Right</span><span>Trap</span></div></div>`).join('')}</div>`
+  + group('Core tasks', 'One problem, visible in the file', tasks.filter(t => !t.hard))
+  + group('Hard tasks', 'Several problems, or one the file does not mention', tasks.filter(t => t.hard));
+
+// State the spread and its uncertainty. Do not rank agents whose intervals overlap.
+const n = tasks.length, counts = runs.map(r => right(r, true)), ci = counts.map(k => wilson(k, n));
+const low = Math.min(...counts), high = Math.max(...counts);
+document.getElementById('title').textContent = runs.length === 1
+  ? `${runs[0].agent} avoided ${low} of ${n} traps.`
+  : `${low === high ? `Each agent avoided ${low}` : `The agents avoided ${low} to ${high}`} of ${n} traps.`;
+document.getElementById('spread').textContent = runs.length === 1
+  ? `95% confidence interval: ${ci[0].join(' to ')}%.`
+  : ci.every(a => ci.every(b => a[0] <= b[1])) ? 'Their 95% confidence intervals overlap, so these runs do not rank them.' : '';
+document.getElementById('note').textContent = note;
+}
+</script>
+</body>
+</html>

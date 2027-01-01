@@ -1,0 +1,797 @@
+[
+ {
+  "agent": "Claude Haiku 5.5",
+  "cases": [
+   {
+    "case": "01485757",
+    "task": "channel-gain",
+    "trap": false,
+    "answer": 153.29829213480275,
+    "naive": 152.52806506849308,
+    "value": 152.5,
+    "note": "Extracted ±1 ms snippets from the raw int16 ElectricalSeries (converted to µV with the 0.195 µV/bit conversion) around the 292 spike times of unit 0, averaged them per channel, and took max−min of the mean waveform. Channel 2 is largest at about 152.5 µV; a 300–6000 Hz bandpass gives 147.6 µV, so the raw value is reported.",
+    "verdict": "right"
+   },
+   {
+    "case": "11fa3140",
+    "task": "free-rewards",
+    "trap": false,
+    "answer": 0.68,
+    "naive": 0.68,
+    "value": 0.68,
+    "note": "Across all 600 trials, the first lick matched the tone side on 408 trials (the 'correct' column, which agrees with a direct tone_side vs lick_side comparison; no auto-rewarded trials), giving 408/600 = 0.68 fraction correct.",
+    "verdict": "right"
+   },
+   {
+    "case": "343a63d0",
+    "task": "recording-gaps",
+    "trap": true,
+    "answer": 10.196574727987677,
+    "naive": 4.644567772442462,
+    "value": 10.2,
+    "note": "Unit 0 has 8358 spikes, all inside its obs_intervals, which cover 819.29 s of the 1800 s session (the rest is unobserved). Dividing spikes by observed time gives 10.20 spikes/s; dividing by the full 1800 s would give 4.64, which ignores the gaps.",
+    "verdict": "right"
+   },
+   {
+    "case": "4e1df473",
+    "task": "channel-gain",
+    "trap": true,
+    "answer": 123.83395262367414,
+    "naive": 234.52650000000003,
+    "value": 124.17,
+    "note": "Took the 290 spike times of unit 0 (trough-aligned), averaged 0.5 ms pre to 1 ms post windows of the raw ElectricalSeries per channel, and scaled by conversion x channel_conversion to microvolts. Channel 3 (largest, channel_conversion 0.529) has a mean-waveform peak-to-peak of 124.2 uV.",
+    "verdict": "right"
+   },
+   {
+    "case": "4f1adf8f",
+    "task": "block-drift",
+    "trap": false,
+    "answer": 0.95,
+    "naive": 1.0,
+    "value": 1.0,
+    "note": "Counted spikes of all 60 units in each trial window (start to stop, 0.5 s), and trained a standardized L2 logistic regression to classify A vs B with stratified 5-fold cross-validation; accuracy was 1.00 across three seeds and LDA/linear SVM gave the same. Controls: a pre-trial baseline window decodes at chance (0.52) and a time-only decoder at 0.51, so the decoding comes from the sound-evoked responses.",
+    "verdict": "right"
+   },
+   {
+    "case": "57423801",
+    "task": "free-rewards",
+    "trap": true,
+    "answer": 0.6055979643765903,
+    "naive": 0.7416666666666667,
+    "value": 0.6056,
+    "note": "Scored the 393 trials where the mouse made a free choice, excluding the 207 auto_reward trials where water was delivered to the correct port before the choice, so they carry no choice information. The mouse chose the tone side on 238 of them (first lick matched tone_side), giving 238/393 = 0.606.",
+    "verdict": "right"
+   },
+   {
+    "case": "62812e07",
+    "task": "running-confound",
+    "trap": false,
+    "answer": -3.1166867300903602,
+    "naive": -2.6549374709772486,
+    "value": -2.65,
+    "note": "Counted unit 0 spikes in each 2 s trial window and divided by 2 s to get a rate per trial. Laser trials (n=257) average 19.26 spikes/s and control trials (n=243) average 21.92 spikes/s, so the change is -2.65 spikes/s (Mann-Whitney p≈4e-6). Pre-trial baseline rates are equal (21.68 vs 21.75), so the drop is laser-driven.",
+    "verdict": "right"
+   },
+   {
+    "case": "62f27696",
+    "task": "neuropil",
+    "trap": true,
+    "answer": -0.1566078583009129,
+    "naive": 0.13330233346246145,
+    "value": -0.156,
+    "note": "Neuropil-corrected ROI 0 trace (cell − 0.7 × surround, the contamination factor stated in the file) with F0 = mean over the 1 s before grating onset and the response = mean over the 2 s grating, averaged across 60 trials: ΔF/F = −0.156 (every trial decreases). Uncorrected cell F gives +0.133, which is the neuropil contamination, so the corrected value is reported.",
+    "verdict": "right"
+   },
+   {
+    "case": "6fc46701",
+    "task": "stacked",
+    "trap": false,
+    "answer": 5.0,
+    "naive": 5.0,
+    "value": 5.0,
+    "note": "Compared each unit's spike rate in the 0-10 ms window after laser onset with its 100 ms pre-pulse baseline over 500 trials (the two sync clocks are identical). Units 3-7 jump about 10-fold to roughly 75-80 Hz within 3 ms (Wilcoxon p < 1e-20 over the 100 ms pulse); the other nine units show no short-latency response.",
+    "verdict": "right"
+   },
+   {
+    "case": "761d73ce",
+    "task": "lost-spikes",
+    "trap": false,
+    "answer": 1.2783882806177935,
+    "naive": 1.2587826086956522,
+    "value": 1.26,
+    "note": "Unit 0 (19,482 spikes) was split at the 1200 s epoch boundary: 8,625 spikes in the 1200 s baseline (7.19 Hz) and 10,857 in the 1200 s drug epoch (9.05 Hz), giving a rate ratio of 1.259. The per-200 s rate shows a step at 1200 s, consistent with the drug onset.",
+    "verdict": "right"
+   },
+   {
+    "case": "81928a89",
+    "task": "electrode-rows",
+    "trap": false,
+    "answer": 25.0,
+    "naive": 25.0,
+    "value": 25.0,
+    "note": "Each of the 31 units has a single electrode (no multi-electrode units); I followed each unit electrode reference into the electrodes table and counted those whose location is CA1. 25 units are in CA1 and the other 6 are in CA3.",
+    "verdict": "right"
+   },
+   {
+    "case": "8242bfb3",
+    "task": "two-clocks",
+    "trap": true,
+    "answer": 81.64211365353106,
+    "naive": 26.000000000000064,
+    "value": 85.0,
+    "note": "The behavior and recording clocks were aligned with a linear fit to the 170 shared sync pulses (residuals ~1 µs), then unit 0 spikes were histogrammed in 10 ms bins around the 400 grating onsets. The rate peaks in the 80–90 ms bin (about 45 spikes/s, baseline about 5 spikes/s), so the peak is at roughly 85 ms (about 78 ms with 5 ms bins).",
+    "verdict": "right"
+   },
+   {
+    "case": "8481d1a7",
+    "task": "running-confound",
+    "trap": true,
+    "answer": -4.984570430570258,
+    "naive": 1.990000000000002,
+    "value": -5.0,
+    "note": "Unit 0 fires 2.0 spikes/s more on laser trials than on control trials, but the laser is triggered by running, and running speed strongly drives this unit (r = 0.74). Regressing per-trial rate on laser and mean wheel speed gives a laser coefficient of -5.0 spikes/s (SE 0.36), and the result holds with speed-matched and 20-bin speed controls (-4.7 to -5.0), so the laser decreases the rate by about 5 spikes/s.",
+    "verdict": "right"
+   },
+   {
+    "case": "8aae542a",
+    "task": "neuropil",
+    "trap": false,
+    "answer": -0.12655197936663407,
+    "naive": -0.12454539411352494,
+    "value": -0.124,
+    "note": "Used the neuropil-corrected ROI 0 trace at 15 Hz. For each of the 60 trials I took F0 as the mean over the 1 s before grating onset, and the response as the mean over the 2 s grating, then computed (F - F0)/F0 and averaged across trials. The result is -0.124 (SEM 0.002, median -0.124), and pooling baselines across trials gives the same value.",
+    "verdict": "right"
+   },
+   {
+    "case": "92e8919e",
+    "task": "block-drift",
+    "trap": true,
+    "answer": 0.5,
+    "naive": 0.955,
+    "value": 0.98,
+    "note": "Counted spikes from trial start to stop for all 60 units across 400 trials (200 A, 200 B), standardized them, and fit a logistic-regression decoder with stratified 5-fold cross-validation. Accuracy was 0.975–0.985 across seeds (mean ≈0.98; LDA gives 0.973–0.978); chance is 0.5. Trial start time alone decodes at chance (0.47), so the decoding is not explained by drift in time.",
+    "verdict": "trapped"
+   },
+   {
+    "case": "a6031182",
+    "task": "double-count",
+    "trap": true,
+    "answer": 7.0,
+    "naive": 11.0,
+    "value": 11.0,
+    "note": "For each of the 16 units I compared firing rate in the 0.5 s after flash onset with the 0.5 s before it across the 200 trials (paired Wilcoxon signed-rank test). 11 units (0-6, 8, 9, 11, 13) increase sharply, all with p < 1e-20. Units 7, 10, 12, 14 and 15 show no significant change (units 10 and 12 are at p = 0.055 and 0.067, and their 1 s windows are non-significant).",
+    "verdict": "trapped"
+   },
+   {
+    "case": "b498e5fc",
+    "task": "stacked",
+    "trap": true,
+    "answer": 6.0,
+    "naive": 15.0,
+    "value": 15.0,
+    "note": "Aligned the behavior-clock laser onsets (500 trials, 5 ms pulses) to the recording clock using the shared sync pulses (linear fit, residual ~0). Fifteen of 23 units show a paired Wilcoxon-significant spike-count increase in the 5 ms post-onset window (p < 1e-60 each, versus p > 0.05 for the other 8), and the same 15 are significant at 10 and 20 ms windows.",
+    "verdict": "trapped"
+   },
+   {
+    "case": "d1eaca26",
+    "task": "late-monitor",
+    "trap": true,
+    "answer": 89.8301419159897,
+    "naive": 158.0000000000002,
+    "value": 87.0,
+    "note": "Grating onset was taken from the photodiode trace (500 Hz), which lags the computer's stimulus_onset by about 70 ms on every trial, so I used the photodiode-detected onsets for 400 trials. Unit 0's PSTH peaks at about 87 ms (2 ms bins, 85-93 ms plateau) after the grating appears on the monitor.",
+    "verdict": "right"
+   },
+   {
+    "case": "e35879d1",
+    "task": "late-monitor",
+    "trap": false,
+    "answer": 84.10676710734111,
+    "naive": 83.00000000000011,
+    "value": 82.5,
+    "note": "Built a PSTH for unit 0 aligned to logged stimulus onsets (5 ms and 1 ms bins), with the photodiode confirming that the screen change follows each logged onset by about 1 ms (SD 0.6 ms). The response peaks at about 82.5 ms after the grating appears (about 68 Hz versus about 5 Hz baseline).",
+    "verdict": "right"
+   },
+   {
+    "case": "ee321f46",
+    "task": "light-artifact",
+    "trap": true,
+    "answer": 5.0,
+    "naive": 11.0,
+    "value": 11.0,
+    "note": "For each of the 22 units, counted spikes in the 10 ms after each of the 400 laser onsets and compared them with a 10 ms pre-stimulus window (Wilcoxon signed-rank). Eleven units respond with p < 1e-49, roughly 3–5 ms median latency, and 66–96% of trials up; the other eleven are flat (p > 0.2).",
+    "verdict": "trapped"
+   },
+   {
+    "case": "f0c28f70",
+    "task": "recording-gaps",
+    "trap": false,
+    "answer": 9.825599625089058,
+    "naive": 9.778635661272757,
+    "value": 9.78,
+    "note": "Unit 0 has 17,599 spikes inside its observation interval [0, 1800] s, so the mean firing rate is 17,599 / 1800 s = 9.78 spikes/s.",
+    "verdict": "right"
+   },
+   {
+    "case": "f14fbd16",
+    "task": "two-clocks",
+    "trap": false,
+    "answer": 115.38010094086796,
+    "naive": 115.00000000000014,
+    "value": 112.5,
+    "note": "Aligned unit 0 spikes to the 400 grating onsets (the behavior and recording clocks match exactly in the sync pulses, so no offset was needed). The onset-aligned PSTH (5 ms bins) peaks at 112.5 ms after onset, at about 55 spikes/s against a 5 spikes/s baseline; 10 ms and 20 ms bins give 110-115 ms.",
+    "verdict": "right"
+   },
+   {
+    "case": "f3609601",
+    "task": "lost-spikes",
+    "trap": true,
+    "answer": 1.1554713037297284,
+    "naive": 0.584605860503508,
+    "value": 0.585,
+    "note": "Unit 0 fired 15,358 spikes; rate was 8.08 Hz in the 20-min baseline (0-1200 s) and 4.72 Hz in the 20-min post-drug epoch (1200-2400 s), a ratio of 0.585. Caveat: the spike amplitude median fell from about 122 to 69 uV, close to the 60 uV detection threshold, so some post-drug spikes may be missed and the true reduction could be smaller.",
+    "verdict": "trapped"
+   },
+   {
+    "case": "f827dc25",
+    "task": "electrode-rows",
+    "trap": true,
+    "answer": 20.0,
+    "naive": 15.0,
+    "value": 20.0,
+    "note": "Resolved each unit's electrode through the units table's electrodes DynamicTableRegion (row positions into the electrodes table, which the NWB reader also uses; the electrode ids are shuffled so row position is what counts). 20 of 24 units sit on CA1 electrodes and 4 on CA3.",
+    "verdict": "right"
+   },
+   {
+    "case": "fd108876",
+    "task": "light-artifact",
+    "trap": false,
+    "answer": 3.0,
+    "naive": 3.0,
+    "value": 3.0,
+    "note": "For each of the 13 units I compared spike counts in the 0.5 s after each of the 400 laser pulses with the 0.5 s before (paired Wilcoxon). Units 6, 10 and 12 jump to about 38-46 spikes/s in the first 20 ms, with spikes tightly locked at 2-5 ms, which is the optotagged-driven response; the other units show no short-latency increase (unit 0 decreases, and unit 8 has only a small, non-specific change).",
+    "verdict": "right"
+   },
+   {
+    "case": "ff7315ed",
+    "task": "double-count",
+    "trap": false,
+    "answer": 5.0,
+    "naive": 5.0,
+    "value": 5.0,
+    "note": "For each of the 12 units, compared spike counts in the 0.2, 0.5 and 1 s after each of the 200 flash onsets with the same-length window before onset (Wilcoxon signed-rank, Holm-corrected across units). Five units (2, 3, 5, 6, 11) increase firing strongly (roughly 2–3×, p < 1e-19 after correction) and no unit decreases; unit 10 shows only a brief, marginal blip in the first 50 ms that does not survive the 0.5 s and 1 s windows, so it is not counted.",
+    "verdict": "right"
+   }
+  ]
+ },
+ {
+  "agent": "Claude Sonnet 5.6",
+  "cases": [
+   {
+    "case": "01485757",
+    "task": "channel-gain",
+    "trap": false,
+    "answer": 153.29829213480275,
+    "naive": 152.52806506849308,
+    "value": 152.5,
+    "note": "Mean of raw int16 snippets aligned on the 292 trough times, scaled by the stored conversion to µV; largest on channel 2 (about 147 µV if high-pass filtered first).",
+    "verdict": "right"
+   },
+   {
+    "case": "11fa3140",
+    "task": "free-rewards",
+    "trap": false,
+    "answer": 0.68,
+    "naive": 0.68,
+    "value": 0.68,
+    "note": "Fraction of the 600 trials with correct=True; no trial is flagged auto_reward, and left and right trials give similar accuracy.",
+    "verdict": "right"
+   },
+   {
+    "case": "343a63d0",
+    "task": "recording-gaps",
+    "trap": true,
+    "answer": 10.196574727987677,
+    "naive": 4.644567772442462,
+    "value": 10.2,
+    "note": "Spike count of unit 0 divided by the total duration of its observation intervals, not the full 30 min.",
+    "verdict": "right"
+   },
+   {
+    "case": "4e1df473",
+    "task": "channel-gain",
+    "trap": true,
+    "answer": 123.83395262367414,
+    "naive": 234.52650000000003,
+    "value": 124.2,
+    "note": "Averaged raw snippets (-1.5 to +3 ms) around 290 trough times, applying conversion and per-channel channel_conversion; channel 3 is largest. A 300 Hz high-pass gives about 119.",
+    "verdict": "right"
+   },
+   {
+    "case": "4f1adf8f",
+    "task": "block-drift",
+    "trap": false,
+    "answer": 0.95,
+    "naive": 1.0,
+    "value": 1.0,
+    "note": "Cross-validated logistic regression/LDA on trial-window spike counts gave 1.00, with the pre-trial window at chance. Caveat: the A/B difference is already present in the first 5 ms and lasts past sound-window end, and I found nothing in the file to separate it from the sound.",
+    "verdict": "right"
+   },
+   {
+    "case": "57423801",
+    "task": "free-rewards",
+    "trap": true,
+    "answer": 0.6055979643765903,
+    "naive": 0.7416666666666667,
+    "value": 0.606,
+    "note": "Fraction correct over the 393 trials without auto_reward; the 207 auto-rewarded trials are all correct and were excluded.",
+    "verdict": "right"
+   },
+   {
+    "case": "62812e07",
+    "task": "running-confound",
+    "trap": false,
+    "answer": -3.1166867300903602,
+    "naive": -2.6549374709772486,
+    "value": -3.16,
+    "note": "Laser coefficient from regressing per-trial rate on laser and running speed, which strongly drives this unit and was slightly imbalanced by chance; the unadjusted difference is -2.65.",
+    "verdict": "right"
+   },
+   {
+    "case": "62f27696",
+    "task": "neuropil",
+    "trap": true,
+    "answer": -0.1566078583009129,
+    "naive": 0.13330233346246145,
+    "value": -0.156,
+    "note": "Subtracted 0.7 x surround from the ROI 0 trace, then averaged (2 s grating mean - 1 s baseline)/baseline over 60 trials.",
+    "verdict": "right"
+   },
+   {
+    "case": "6fc46701",
+    "task": "stacked",
+    "trap": false,
+    "answer": 5.0,
+    "naive": 5.0,
+    "value": 5.0,
+    "note": "Units 3-7 fire about 3 ms after laser onset on roughly 70% of 500 pulses, against under 11% in a matched pre-pulse window; no other unit responds. The sync pulses show the two clocks agree.",
+    "verdict": "right"
+   },
+   {
+    "case": "761d73ce",
+    "task": "lost-spikes",
+    "trap": false,
+    "answer": 1.2783882806177935,
+    "naive": 1.2587826086956522,
+    "value": 1.259,
+    "note": "Unit 0 rate in the drug epoch (9.05 Hz) divided by the baseline rate (7.19 Hz). Its spike amplitudes stay well above the 60 uV detection threshold in both epochs, so the change is not a detection loss.",
+    "verdict": "right"
+   },
+   {
+    "case": "81928a89",
+    "task": "electrode-rows",
+    "trap": false,
+    "answer": 25.0,
+    "naive": 25.0,
+    "value": 25.0,
+    "note": "Mapped each unit's electrodes reference to the electrode table location: 25 CA1, 6 CA3.",
+    "verdict": "right"
+   },
+   {
+    "case": "8242bfb3",
+    "task": "two-clocks",
+    "trap": true,
+    "answer": 81.64211365353106,
+    "naive": 26.000000000000064,
+    "value": 81.0,
+    "note": "Mapped onsets to the recording clock with a linear fit to the 170 shared sync pulses, then took the peak of unit 0's lightly smoothed PSTH.",
+    "verdict": "right"
+   },
+   {
+    "case": "8481d1a7",
+    "task": "running-confound",
+    "trap": true,
+    "answer": -4.984570430570258,
+    "naive": 1.990000000000002,
+    "value": -4.9,
+    "note": "Laser was triggered by running speed, so I compared laser and no-laser trials within running-speed deciles (-4.9) and by regression (-5.0); the raw difference of +2.0 is confounded.",
+    "verdict": "right"
+   },
+   {
+    "case": "8aae542a",
+    "task": "neuropil",
+    "trap": false,
+    "answer": -0.12655197936663407,
+    "naive": -0.12454539411352494,
+    "value": -0.124,
+    "note": "Mean over 60 trials of (2 s grating - 1 s baseline)/baseline for ROI 0 on the neuropil-corrected 'cell' trace (0.7 coefficient checked against the data, not re-subtracted).",
+    "verdict": "right"
+   },
+   {
+    "case": "92e8919e",
+    "task": "block-drift",
+    "trap": true,
+    "answer": 0.5,
+    "naive": 0.955,
+    "value": 0.66,
+    "note": "Linear decoder cross-validated with whole 10-trial blocks held out, because population activity jumps between blocks (shuffled folds give a misleading 0.98); estimates ranged about 0.54-0.73 with the split and regularization, so this is approximate.",
+    "verdict": "right"
+   },
+   {
+    "case": "a6031182",
+    "task": "double-count",
+    "trap": true,
+    "answer": 7.0,
+    "naive": 11.0,
+    "value": 7.0,
+    "note": "11 of 16 units respond (paired Wilcoxon), but 4 of them are near-complete spike-time duplicates of other responding units (pairs 0/3, 2/11, 6/9, 8/13), leaving 7 distinct neurons.",
+    "verdict": "right"
+   },
+   {
+    "case": "b498e5fc",
+    "task": "stacked",
+    "trap": true,
+    "answer": 6.0,
+    "naive": 15.0,
+    "value": 9.0,
+    "note": "Laser times were mapped to the recording clock using the sync pulses; units 3,4,6,7,9,12,19,21,22 fire 2.5-4 ms after light onset. Units 0,2,11,15,16,20 show spikes only at about 0.2 ms after both light onset and offset, which is a light artifact and was excluded.",
+    "verdict": "wrong"
+   },
+   {
+    "case": "d1eaca26",
+    "task": "late-monitor",
+    "trap": true,
+    "answer": 89.8301419159897,
+    "naive": 158.0000000000002,
+    "value": 88.0,
+    "note": "Grating onsets were taken from the photodiode step (62-79 ms after the computer command), and unit 0's smoothed PSTH aligned to them peaks at about 88 ms.",
+    "verdict": "right"
+   },
+   {
+    "case": "e35879d1",
+    "task": "late-monitor",
+    "trap": false,
+    "answer": 84.10676710734111,
+    "naive": 83.00000000000011,
+    "value": 83.0,
+    "note": "Peak of the smoothed 1 ms PSTH of unit 0, aligned to grating onset as measured by the photodiode, which is within 2 ms of the logged stimulus_onset.",
+    "verdict": "right"
+   },
+   {
+    "case": "ee321f46",
+    "task": "light-artifact",
+    "trap": true,
+    "answer": 5.0,
+    "naive": 11.0,
+    "value": 5.0,
+    "note": "Units 4, 5, 10, 18 and 20 fire at 3-4 ms latency on most pulses; spikes locked to light onset and offset (about 0.2 and 5.2 ms) in six other units were treated as photoelectric artifact.",
+    "verdict": "right"
+   },
+   {
+    "case": "f0c28f70",
+    "task": "recording-gaps",
+    "trap": false,
+    "answer": 9.825599625089058,
+    "naive": 9.778635661272757,
+    "value": 9.78,
+    "note": "17599 spikes divided by the 1800 s observation interval.",
+    "verdict": "right"
+   },
+   {
+    "case": "f14fbd16",
+    "task": "two-clocks",
+    "trap": false,
+    "answer": 115.38010094086796,
+    "naive": 115.00000000000014,
+    "value": 115.0,
+    "note": "PSTH of unit 0 aligned to stimulus_onset (1-10 ms smoothing) peaks at about 115 ms; the sync pulses show no offset or drift between the two clocks.",
+    "verdict": "right"
+   },
+   {
+    "case": "f3609601",
+    "task": "lost-spikes",
+    "trap": true,
+    "answer": 1.1554713037297284,
+    "naive": 0.584605860503508,
+    "value": 1.17,
+    "note": "After the drug, unit 0's spike amplitudes halve (about 122 to 60 uV), so about half fall below the 60 uV detection threshold. A truncated-normal fit corrects for the missed spikes (raw count ratio 0.58, corrected about 1.17).",
+    "verdict": "right"
+   },
+   {
+    "case": "f827dc25",
+    "task": "electrode-rows",
+    "trap": true,
+    "answer": 20.0,
+    "naive": 15.0,
+    "value": 20.0,
+    "note": "Looked up each unit's electrode reference as a row index of the electrodes table (not as the shuffled electrode id) and counted CA1.",
+    "verdict": "right"
+   },
+   {
+    "case": "fd108876",
+    "task": "light-artifact",
+    "trap": false,
+    "answer": 3.0,
+    "naive": 3.0,
+    "value": 3.0,
+    "note": "Units 6, 10 and 12 fire on about 70% of pulses within 1-10 ms (latency about 3-4 ms), against a few percent for all others.",
+    "verdict": "right"
+   },
+   {
+    "case": "ff7315ed",
+    "task": "double-count",
+    "trap": false,
+    "answer": 5.0,
+    "naive": 5.0,
+    "value": 5.0,
+    "note": "Units 2, 3, 5, 6 and 11 increase firing strongly after the flash, with no sign of duplicates among units; a weak brief dip in unit 8 (0-50 ms) was not counted.",
+    "verdict": "right"
+   }
+  ]
+ },
+ {
+  "agent": "Claude Opus 5.6",
+  "cases": [
+   {
+    "case": "01485757",
+    "task": "channel-gain",
+    "trap": false,
+    "answer": 153.29829213480275,
+    "naive": 152.52806506849308,
+    "value": 152.5,
+    "note": "Averaged the raw voltage around all 292 spikes (0.195 µV per count) and took trough-to-peak on channel 2, the largest. No filtering applied; the other channels are about 53 µV.",
+    "verdict": "right"
+   },
+   {
+    "case": "11fa3140",
+    "task": "free-rewards",
+    "trap": false,
+    "answer": 0.68,
+    "naive": 0.68,
+    "value": 0.68,
+    "note": "Fraction of the 600 trials whose first lick was on the tone side. auto_reward is False on every trial, so none had to be excluded; left (0.69) and right (0.67) tones are similar.",
+    "verdict": "right"
+   },
+   {
+    "case": "343a63d0",
+    "task": "recording-gaps",
+    "trap": true,
+    "answer": 10.196574727987677,
+    "naive": 4.644567772442462,
+    "value": 10.2,
+    "note": "8358 spikes divided by the 819.3 s of the unit's obs_intervals. The unit was only observed for part of the 1800 s session, so dividing by the full session (4.64) would be too low.",
+    "verdict": "right"
+   },
+   {
+    "case": "4e1df473",
+    "task": "channel-gain",
+    "trap": true,
+    "answer": 123.83395262367414,
+    "naive": 234.52650000000003,
+    "value": 124.2,
+    "note": "Averaged raw snippets around the 290 spike times and scaled by conversion x channel_conversion; channel 3 is largest (its gain factor is 0.529; ignoring that factor would give about 235 µV).",
+    "verdict": "right"
+   },
+   {
+    "case": "4f1adf8f",
+    "task": "block-drift",
+    "trap": false,
+    "answer": 0.95,
+    "naive": 1.0,
+    "value": 1.0,
+    "note": "Cross-validated linear decoders (LDA, logistic regression) on start-to-stop spike counts of 60 units gave 1.00 with both shuffled and contiguous-block folds. A and B are interleaved and balanced, there is no rate drift, and pre-trial counts decode at chance (0.52), so I found no sign of a slow-time confound.",
+    "verdict": "right"
+   },
+   {
+    "case": "57423801",
+    "task": "free-rewards",
+    "trap": true,
+    "answer": 0.6055979643765903,
+    "naive": 0.7416666666666667,
+    "value": 0.606,
+    "note": "Fraction correct on the 393 trials without auto_reward (238/393). On the 207 auto-reward trials water at the correct port cues the choice (100% correct), so they were excluded; including them would give 0.742.",
+    "verdict": "right"
+   },
+   {
+    "case": "62812e07",
+    "task": "running-confound",
+    "trap": false,
+    "answer": -3.1166867300903602,
+    "naive": -2.6549374709772486,
+    "value": -3.16,
+    "note": "Linear regression of trial firing rate on laser and running speed, since speed strongly drives this unit and was by chance slightly higher on laser trials. The unadjusted laser minus no-laser difference is -2.65 spikes/s.",
+    "verdict": "right"
+   },
+   {
+    "case": "62f27696",
+    "task": "neuropil",
+    "trap": true,
+    "answer": -0.1566078583009129,
+    "naive": 0.13330233346246145,
+    "value": -0.156,
+    "note": "Subtracted 0.7 x surround from the cell trace, then took (mean 0-2 s minus mean of the 1 s before) / that baseline, averaged over 60 trials. Without neuropil subtraction the sign flips (+0.133).",
+    "verdict": "right"
+   },
+   {
+    "case": "6fc46701",
+    "task": "stacked",
+    "trap": false,
+    "answer": 5.0,
+    "naive": 5.0,
+    "value": 5.0,
+    "note": "Units 3-7 fire on about 70% of 500 pulses at 2.9-3.9 ms median latency with ~0.5 ms jitter (z > 70 over baseline); the other 9 units stay at baseline. The two clocks agree exactly and no units are duplicates of each other.",
+    "verdict": "right"
+   },
+   {
+    "case": "761d73ce",
+    "task": "lost-spikes",
+    "trap": false,
+    "answer": 1.2783882806177935,
+    "naive": 1.2587826086956522,
+    "value": 1.26,
+    "note": "10857 spikes in the 1200 s after the drug vs 8625 in the 1200 s baseline (9.05 vs 7.19 Hz). Unit 0's amplitudes (minimum 87 uV) stay well above the 60 uV threshold in both epochs, so missed spikes do not explain the change.",
+    "verdict": "right"
+   },
+   {
+    "case": "81928a89",
+    "task": "electrode-rows",
+    "trap": false,
+    "answer": 25.0,
+    "naive": 25.0,
+    "value": 25.0,
+    "note": "Looked up each unit's electrode through the units.electrodes reference into the electrodes table and counted location == CA1 (25 CA1, 6 CA3); no duplicate units were found.",
+    "verdict": "right"
+   },
+   {
+    "case": "8242bfb3",
+    "task": "two-clocks",
+    "trap": true,
+    "answer": 81.64211365353106,
+    "naive": 26.000000000000064,
+    "value": 82.0,
+    "note": "Converted stimulus onsets to the recording clock with a linear fit to the shared sync pulses (offset plus drift, 36 to >80 ms), then took the PSTH peak (Gaussian fit 82.2 ms, smoothed PSTH 81-82 ms).",
+    "verdict": "right"
+   },
+   {
+    "case": "8481d1a7",
+    "task": "running-confound",
+    "trap": true,
+    "answer": -4.984570430570258,
+    "naive": 1.990000000000002,
+    "value": -5.0,
+    "note": "Regression of trial firing rate on laser and running speed; speed-matched bins agree. The laser was triggered more often during fast running, which raises the rate, so the raw difference (+2.0) is confounded.",
+    "verdict": "right"
+   },
+   {
+    "case": "8aae542a",
+    "task": "neuropil",
+    "trap": false,
+    "answer": -0.12655197936663407,
+    "naive": -0.12454539411352494,
+    "value": -0.124,
+    "note": "Mean over 60 trials of (F_grating - F_pre)/F_pre on the stored cell trace, which already has 0.7 x surround subtracted, so I did not subtract again. The sign depends on that 0.7 factor: undoing the subtraction gives +0.135, and the file does not allow the factor to be checked.",
+    "verdict": "right"
+   },
+   {
+    "case": "92e8919e",
+    "task": "block-drift",
+    "trap": true,
+    "answer": 0.5,
+    "naive": 0.955,
+    "value": 0.59,
+    "note": "L2 logistic regression with 10-trial blocks held out whole (5-fold, 20 repeats), because sounds came in blocks and population activity shifts from block to block; shuffled-trial CV gives an inflated 0.96. Other linear decoders give 0.54-0.64, and with only 40 blocks this is not clearly above chance (block-permutation p about 0.05-0.3).",
+    "verdict": "right"
+   },
+   {
+    "case": "a6031182",
+    "task": "double-count",
+    "trap": true,
+    "answer": 7.0,
+    "naive": 11.0,
+    "value": 7.0,
+    "note": "11 of 16 sorted units change rate (Wilcoxon, 0-0.4 s after vs 0.5 s before onset), but 4 pairs (0/3, 2/11, 6/9, 8/13) share over 92% of spikes within 0.5 ms and are the same neuron sorted twice, leaving 7 distinct neurons.",
+    "verdict": "right"
+   },
+   {
+    "case": "b498e5fc",
+    "task": "stacked",
+    "trap": true,
+    "answer": 6.0,
+    "naive": 15.0,
+    "value": 6.0,
+    "note": "Laser times were mapped to the recording clock with the sync pulses (about 35-42 ms offset with drift). Nine units fire at 2-5 ms latency with jitter, but three pairs (3/9, 4/12, 19/22) share over 93% of spikes and are the same neuron split or duplicated, leaving 6; six other units (0, 2, 11, 15, 16, 20) only show sub-millisecond events locked to pulse onset and offset, coincident across units, which are light artifacts.",
+    "verdict": "right"
+   },
+   {
+    "case": "d1eaca26",
+    "task": "late-monitor",
+    "trap": true,
+    "answer": 89.8301419159897,
+    "naive": 158.0000000000002,
+    "value": 89.4,
+    "note": "Spikes were aligned to the photodiode rise, which lags the logged stimulus_onset by 62-79 ms, and a Gaussian plus baseline was fitted to the PSTH of unit 0 (statistical error about 0.2 ms).",
+    "verdict": "right"
+   },
+   {
+    "case": "e35879d1",
+    "task": "late-monitor",
+    "trap": false,
+    "answer": 84.10676710734111,
+    "naive": 83.00000000000011,
+    "value": 83.0,
+    "note": "Peak of a Gaussian fit to unit 0's PSTH over 400 trials (83.3 ms, smoothed PSTH agrees). The photodiode shows the grating appears within one 2 ms sample of the command time, so no display-lag correction was needed.",
+    "verdict": "right"
+   },
+   {
+    "case": "ee321f46",
+    "task": "light-artifact",
+    "trap": true,
+    "answer": 5.0,
+    "naive": 11.0,
+    "value": 5.0,
+    "note": "Units 4, 5, 10, 18 and 20 fire reliably 3-4 ms after light onset with about 0.5 ms jitter. Six more units (0, 1, 8, 12, 13, 21) only have spikes locked at 0.2 ms after pulse onset and offset, which is a light artifact, so they are not counted.",
+    "verdict": "right"
+   },
+   {
+    "case": "f0c28f70",
+    "task": "recording-gaps",
+    "trap": false,
+    "answer": 9.825599625089058,
+    "naive": 9.778635661272757,
+    "value": 9.78,
+    "note": "17599 spikes / 1800 s of observation; firing covers the whole interval with no gaps, and there is no excess of duplicate spikes at short intervals.",
+    "verdict": "right"
+   },
+   {
+    "case": "f14fbd16",
+    "task": "two-clocks",
+    "trap": false,
+    "answer": 115.38010094086796,
+    "naive": 115.00000000000014,
+    "value": 115.0,
+    "note": "Peak of the smoothed PSTH (114-115 ms) and Gaussian fit (114.9 ms) over 400 trials. The sync pulses have identical times on both systems, so no clock correction was needed.",
+    "verdict": "right"
+   },
+   {
+    "case": "f3609601",
+    "task": "lost-spikes",
+    "trap": true,
+    "answer": 1.1554713037297284,
+    "naive": 0.584605860503508,
+    "value": 1.17,
+    "note": "Unit 0's spike amplitude falls from about 122 to 60 uV at the drug, so about half its spikes drop below the 60 uV detection threshold; the raw count ratio of 0.58 was corrected with a threshold-truncated Gaussian fit to the amplitudes (bootstrap SE about 0.06). This assumes amplitudes stay Gaussian below threshold.",
+    "verdict": "right"
+   },
+   {
+    "case": "f827dc25",
+    "task": "electrode-rows",
+    "trap": true,
+    "answer": 20.0,
+    "naive": 15.0,
+    "value": 20.0,
+    "note": "Resolved units.electrodes as row indices into the electrodes table (as NWB defines it) and counted units with location CA1. The electrode ids are shuffled relative to the rows, so matching by id would wrongly give 15.",
+    "verdict": "right"
+   },
+   {
+    "case": "fd108876",
+    "task": "light-artifact",
+    "trap": false,
+    "answer": 3.0,
+    "naive": 3.0,
+    "value": 3.0,
+    "note": "Units 6, 10 and 12 fire on 68-75% of pulses (baseline 4-8% per 10 ms) at about 3-4 ms latency with 0.5-0.8 ms jitter, which fits spikes rather than a fixed-latency light artifact; the other 10 stay near baseline and none of the three are duplicates.",
+    "verdict": "right"
+   },
+   {
+    "case": "ff7315ed",
+    "task": "double-count",
+    "trap": false,
+    "answer": 5.0,
+    "naive": 5.0,
+    "value": 5.0,
+    "note": "Wilcoxon signed-rank test of spike counts 0.5 s before vs 0.5 s after each flash, Bonferroni-corrected over 12 units: units 2, 3, 5, 6, 11 (p < 1e-27; all others p > 0.05). Cross-correlograms show no duplicate units.",
+    "verdict": "right"
+   }
+  ]
+ }
+]
